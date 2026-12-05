@@ -175,15 +175,20 @@ internal class StageBuilder(
      * middle one first, then what comes, then what was). Cover Flow comes as a whole, once every
      * card is ready, and what showed before stays meanwhile; after that, cards still on their way
      * join it as they come. The next song is made ahead too, though it may share the middle card
-     * (the album's next track), so it is there when it starts. A card whose scene is being lit
-     * again keeps the one it has meanwhile. When the wall changes (light to dark), the whole strip
-     * changes at once, as soon as every card it shows is ready.
+     * (the album's next track), so it is there when it starts. Once every card is ready, the
+     * covers a step beyond either end are made as well, so a step brings its new card in with the
+     * turn. A card whose scene is being lit again keeps the one it has meanwhile. When the wall
+     * changes (light to dark), the whole strip changes at once, as soon as every card it shows is
+     * ready.
      */
     private fun showFlow(ui: UiState, stage: Screen.Stage, s: Strip, look: Look, lyrics: Lyrics?, bio: ArtistBio?): UiState {
-        scenes.retain(s.cards.map { it.track.sceneKey }.toSet() + setOfNotNull(stage.next?.sceneKey))
+        scenes.retain(s.cards.map { it.track.sceneKey }.toSet() + s.beyond.map { it.sceneKey } + setOfNotNull(stage.next?.sceneKey))
         val order = listOf(s.current) + (s.current + 1 until s.cards.size) + (s.current - 1 downTo 0)
         for (i in order) scenes.prepare(s.cards[i].track, look) { changed() }
         stage.next?.let { scenes.prepare(it, look) }
+        if (s.cards.all { scenes.ready(it.track, look) != null }) {
+            for (track in s.beyond) scenes.prepare(track, look)
+        }
         val middle = scenes.ready(s.middle.track, look) ?: return ui
         val shown = ui.flow?.cards.orEmpty().associateBy { it.id }
         val newWall = shown.values.any { it.scene.appearance != look.appearance }

@@ -38,7 +38,8 @@ import kotlin.test.Test
 /**
  * The next song's scene is made while the song before it plays, so it shows as soon as it starts
  * and the song before (its lyrics too) never stays on screen while it is made. In Cover Flow too,
- * where the album's next track shares the middle card and is no card of its own.
+ * where the album's next track shares the middle card and is no card of its own, and so are the
+ * covers a step beyond the strip's ends.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -89,6 +90,40 @@ class MadeAheadTest {
                     delay(20)
                 }
             }
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `Cover Flow makes the covers a step beyond either end ahead`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val builder = StageBuilder(scope, ArtworkLoader(http, http, { null }, AndroidPictureDecoder), QuietLog, System::currentTimeMillis) {}
+            builder.screen(ScreenSpec(960, 540, 1f))
+            val settings = Settings(view = StageView.FLOW)
+            val albums = ('a'..'g').map { TrackInfo("$it", listOf("A"), album = "$it", artworkUrl = "http://192.168.1.5:8095/$it.jpg") }
+            val playing = albums[3]
+            val source = SourceState(
+                link = LinkState.CONNECTED,
+                player = PlayerSnapshot(PlayerStatus.PLAYING, playing),
+                next = albums[4],
+                queueKnown = true,
+                coming = albums.drop(4),
+                played = albums.take(3),
+            )
+            val stage = Screen.Stage(playing, PlayerStatus.PLAYING, next = albums[4])
+            val look = Look(Appearance.DARK, 1f)
+            assertThat(builder.follow(settings, source, stage, onStage = null)).isTrue()
+            var ui = UiState(screen = stage, queue = QueueDisplay.FLOW, source = source)
+            // The cards show b to f, and the pictures of a and g are asked for as well.
+            withTimeout(30_000) {
+                while (!asked.containsAll(listOf(albums.first().artworkUrl, albums.last().artworkUrl))) {
+                    ui = builder.build(ui, settings, stage, look, null)
+                    delay(20)
+                }
+            }
+            assertThat(ui.flow?.cards?.map { it.track }).isEqualTo(albums.subList(1, 6))
         } finally {
             scope.cancel()
         }
