@@ -75,6 +75,9 @@ class Scenes(
     /** The stand-ins among the scenes, by [TrackInfo.sceneKey]. */
     private val standIns = HashMap<String, StandIn>()
 
+    /** The scenes wanted now ([retain]). */
+    private var wanted: Set<String> = emptySet()
+
     /** What scenes are built for now ([show]). */
     @Volatile var frame = Frame(ScreenSpec.TV_1080)
         private set
@@ -153,9 +156,15 @@ class Scenes(
         }
     }
 
-    /** Stops building scenes that are no longer wanted (skipped past quickly), by [TrackInfo.sceneKey]. */
+    /**
+     * The scenes wanted now, by [TrackInfo.sceneKey]: the others stop being built (skipped past
+     * quickly) and are the first to go when there are too many.
+     */
     fun retain(keys: Set<String>) {
-        synchronized(lock) { building.retain(keys) }
+        synchronized(lock) {
+            building.retain(keys)
+            wanted = keys
+        }
     }
 
     private suspend fun make(track: TrackInfo, key: String, old: ArtworkScene?, look: Look, forFrame: Frame, done: (ArtworkScene) -> Unit) {
@@ -186,7 +195,7 @@ class Scenes(
             }
             cache.remove(key)
             cache[key] = scene
-            while (cache.size > capacity) cache.keys.first().let { cache.remove(it); standIns.remove(it) }
+            while (cache.size > capacity) (cache.keys.firstOrNull { it !in wanted } ?: cache.keys.first()).let { cache.remove(it); standIns.remove(it) }
         }
         done(scene!!)
     }

@@ -5,6 +5,7 @@ import assertk.assertThat
 import assertk.assertions.isFalse
 import assertk.assertions.isGreaterThanOrEqualTo
 import assertk.assertions.isLessThan
+import assertk.assertions.isNotNull
 import assertk.assertions.isNull
 import assertk.assertions.isSameInstanceAs
 import assertk.assertions.isTrue
@@ -38,7 +39,8 @@ import kotlin.test.Test
 /**
  * A switch to Cover Flow and straight back lets go of the scene still being made for Cover Flow:
  * the single cover's own scene starts at once instead of waiting for one nobody will show. The
- * song on stage keeps its scene for the way back.
+ * song on stage keeps its scene for the way back, and a scene still wanted outlasts newer ones
+ * that are not.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -106,6 +108,27 @@ class ScenesTest {
             scenes.show(single, keep = track.sceneKey)
             assertThat(scenes.ready(track, look)).isSameInstanceAs(scene)
             assertThat(scenes.pending(track)).isFalse()
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `a scene still wanted stays while newer ones come and go`() = runBlocking<Unit> {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val scenes = Scenes(scope, ArtworkLoader(http, http, { null }, AndroidPictureDecoder), QuietLog)
+            val look = Look(Appearance.DARK, 1f)
+            // Without covers, so nothing is asked for.
+            val songs = (1..6).map { TrackInfo("Song $it", listOf("A")) }
+            val kept = songs.first()
+            for (song in songs) {
+                scenes.retain(setOf(kept.sceneKey, song.sceneKey))
+                val made = CompletableDeferred<ArtworkScene>()
+                scenes.prepare(song, look) { made.complete(it) }
+                withTimeout(30_000) { made.await() }
+            }
+            assertThat(scenes.ready(kept, look)).isNotNull()
         } finally {
             scope.cancel()
         }
