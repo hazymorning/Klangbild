@@ -283,7 +283,8 @@ are in the code, and the tests named here check them.
 - Klangbild saves the state of the lights behind the TV with `scene.create` before taking them
   over and restores it afterward. If someone else changes a light, Klangbild leaves it alone until
   the next time music starts.
-- The setup page on the phone uses the phone's own system font, in sentence case, with no icons,
-  shadows, gradients or pill buttons, and follows the phone's light or dark mode. Its server only
-  runs while the setup screen is open, only answers requests for its own address, only accepts API
-  calls as JSON from its own page with the six-digit code, and closes slow connections.
+- The setup page on the phone uses the phone's own system font under the logo, in sentence case,
+  with no icons, shadows, gradients or pill buttons, and follows the phone's light or dark mode.
+  Its server only runs while the setup screen is open, only answers requests for its own address,
+  only accepts API calls as JSON from its own page with the six-digit code, and closes slow
+  connections.
