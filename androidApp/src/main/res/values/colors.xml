@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Made by tools/make_launcher_assets.py. -->
-<resources>
-    <!-- The graphite behind the launcher icon's mark (mipmap-anydpi/ic_launcher.xml). -->
-    <color name="icon_background">#FF111418</color>
-</resources>

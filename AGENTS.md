@@ -105,7 +105,7 @@ export LC_ALL=C.UTF-8                                          # test names and 
 python3 ci/compare-pictures.py before/ layers/ui/build/screenshots/ changes/   # compares with a copy made before the change, changed pictures go to changes/
 ./gradlew :androidApp:lintRelease                              # lint over the app and every layer
 ./gradlew :androidApp:assembleRelease                          # minified APK, signed with the debug key
-python3 tools/make_launcher_assets.py                          # banner and icons from tools/logo.svg
+python3 tools/make_launcher_assets.py                          # banner, icons and the setup screens' logo from tools/logo.svg
 python3 tools/make_readme_pictures.py                          # the README's mockups and download button
 ./gradlew :speaker:testAndroidHostTest --tests '*EndToEndTest*' -Pklangbild.sendspin=$PWD/venv/bin/python   # first: python3 -m venv venv && venv/bin/pip install 'aiosendspin[server]==10.2.0'
 ffmpeg -i klangbild.mp4 -an -c:v libsvtav1 -preset 5 -crf 32 -g 300 -pix_fmt yuv420p10le -svtav1-params tune=0 -f avif docs/screenshots/film.avif   # the README's video, from the promo video kept outside the repository

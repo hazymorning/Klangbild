@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Draws the TV's banner and icons from the logo, and writes its paths for the setup screens.
+"""Draws the TV's banner and icons from the logo, and writes its paths and colors for the setup
+screens.
 
 Usage: python3 tools/make_launcher_assets.py   (needs Pillow and numpy)
 
 The logo is tools/logo.svg: the mark, a picture in two halves whose gap is a note's stem, with the
-note's head and flag cut into them, above the name in Jost Bold. Its left half and the name are
-silver and its right half slate. On a light background graphite takes silver's place, so the half
-that stands out most is the same on either. Everything is drawn from the paths at the size it's
-shown, never scaled from a bitmap. On the TV's home screen the logo stands on a deep graphite: the
-banner shows all of it, the icon the mark alone, which every shape the system cuts it to keeps.
+note's head and flag cut into them, above the name in Jost Bold. Its left half and the name have
+the beige the setup card's paper shows on screen, its right half the setup code's white at 32%
+opacity. On a light background the card's ink takes the place of both. Everything is drawn from
+the paths at the size it's shown, never scaled from a bitmap. On the TV's home screen the logo
+stands on a dark, warm gradient, in the banner and in the icon, where it leaves room around it in
+every shape the system cuts the icon to.
 """
 import os
 import re
@@ -24,9 +26,8 @@ LOGO_KT = os.path.join(ROOT, "layers", "setup", "src", "commonMain", "kotlin", "
                        "klangbild", "setup", "Logo.kt")
 NS = "{http://www.w3.org/2000/svg}"
 
-BACKDROP = "#111418"  # what the logo stands on in the launcher
-GRAPHITE = "#1E2227"  # silver's place on a light background
-WHITE = "#FFFFFF"
+GRADIENT = ("#32302E", "#1C1A19")  # what the logo stands on in the launcher, from top to bottom
+INK = "#1B1713"  # the logo on a light background: the setup card's ink as it shows there
 
 
 # Paths ---------------------------------------------------------------------------------------
@@ -101,18 +102,20 @@ def _transform(value):
 
 
 def shapes(svg):
-    """The filled paths of [svg] in its own units: (fill, path data, matrix) each, in order."""
+    """The filled paths of [svg] in its own units: (fill, fill opacity, path data, matrix) each, in
+    order."""
     out = []
 
-    def walk(node, fill, matrix):
+    def walk(node, fill, opacity, matrix):
         fill = node.get("fill", fill)
+        opacity = float(node.get("fill-opacity", opacity))
         matrix = matrix @ _transform(node.get("transform"))
         if node.tag == NS + "path":
-            out.append((fill, node.get("d"), matrix))
+            out.append((fill, opacity, node.get("d"), matrix))
         for child in node:
-            walk(child, fill, matrix)
+            walk(child, fill, opacity, matrix)
 
-    walk(ET.parse(svg).getroot(), "#000000", np.eye(3))
+    walk(ET.parse(svg).getroot(), "#000000", 1.0, np.eye(3))
     return out
 
 
@@ -145,10 +148,10 @@ def coverage(polygons, w, h, ss=8):
     return inside.reshape(h, ss, w, ss).mean(axis=(1, 3))
 
 
-def paint(img, polygons, color):
-    """Fills [polygons] on [img] (an h × w × 3 float array, sRGB) with [color]."""
+def paint(img, polygons, color, opacity=1.0):
+    """Fills [polygons] on [img] (an h × w × 3 float array, sRGB) with [color] at [opacity]."""
     h, w = img.shape[:2]
-    a = coverage(polygons, w, h)[..., None]
+    a = coverage(polygons, w, h)[..., None] * opacity
     img[:] = img * (1 - a) + np.asarray(color, dtype=np.float64) * a
 
 
@@ -163,49 +166,65 @@ def rgb(color):
     return tuple(int(color[i:i + 2], 16) for i in (1, 3, 5))
 
 
+def argb(color, opacity=1.0):
+    """[color] at [opacity] as #AARRGGBB, the way Android writes colors."""
+    return f"#{round(opacity * 255):02X}{color[1:]}"
+
+
 _LOGO = shapes(LOGO)  # the mark's left half, its right half and the name, 100 units wide
-(SILVER, LEFT, _), (SLATE, RIGHT, _), (_, NAME, _) = _LOGO
+(BEIGE, _, LEFT, _), (WHITE, QUIET_OPACITY, RIGHT, _), (_, _, NAME, _) = _LOGO
+# The lead (the mark's left half and the name) and the quiet half, on a dark and on a light background.
+LEAD_ON_DARK, QUIET_ON_DARK = argb(BEIGE), argb(WHITE, QUIET_OPACITY)
+LEAD_ON_LIGHT, QUIET_ON_LIGHT = argb(INK), argb(INK, QUIET_OPACITY)
 HEIGHT = float(ET.parse(LOGO).getroot().get("viewBox").split()[3])
 MARK_HEIGHT = _bounds(subpaths(LEFT) + subpaths(RIGHT))[3]
 
-ICON_MARK = 54  # the mark's width in the launcher icon (dp)
+ICON_LOGO = 42  # the logo's width in the launcher icon (dp)
 
 
-def banner(path, w=320, h=180, mark=112):
-    """The whole logo on the backdrop, its mark [mark] px wide, in the banner's middle. Its left
-    and top edges fall on whole pixels."""
-    k = mark / 100
-    dx, dy = (w - mark) // 2, round((h - HEIGHT * k) / 2)
-    img = np.zeros((h, w, 3))
-    img[:] = rgb(BACKDROP)
-    for fill, d, m in _LOGO:
-        paint(img, [[(dx + x * k, dy + y * k) for x, y in poly] for poly in outlines(d, m)], rgb(fill))
+def banner(path, w=320, h=180, logo=104):
+    """The logo on the gradient, [logo] px wide, in the banner's middle. Its left and top edges
+    fall on whole pixels. A fixed noise of less than a step keeps the gradient from banding."""
+    k = logo / 100
+    dx, dy = (w - logo) // 2, round((h - HEIGHT * k) / 2)
+    top, bottom = (np.asarray(rgb(c), dtype=np.float64) for c in GRADIENT)
+    v = ((np.arange(h) + 0.5) / h)[:, None, None]
+    img = top * (1 - v) + bottom * v + np.zeros((1, w, 1))
+    for fill, opacity, d, m in _LOGO:
+        paint(img, [[(dx + x * k, dy + y * k) for x, y in poly] for poly in outlines(d, m)], rgb(fill), opacity)
+    img += np.random.default_rng(0).random((h, w, 1)) - 0.5
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    Image.fromarray(np.round(img).astype(np.uint8), "RGB").save(path, optimize=True)
+    Image.fromarray(np.round(np.clip(img, 0, 255)).astype(np.uint8), "RGB").save(path, optimize=True)
 
 
 def _number(v):
     return f"{v:.4f}".rstrip("0").rstrip(".")
 
 
-def vector(path, comment, side, width, parts):
-    """The mark as a vector drawable of [side] dp, [width] dp wide in its middle, each of its
-    [parts] (a color and path data) a path of its own."""
+def vector(path, comment, side, width, height, parts):
+    """[parts] of the logo (a color as #AARRGGBB and path data each) as a vector drawable of
+    [side] dp, [width] dp wide and [height] units high in its middle."""
     k = width / 100
-    body = "\n".join(
-        f'        <path\n            android:fillColor="#FF{color[1:]}"\n            android:pathData="{d}" />'
-        for color, d in parts
-    )
+
+    def element(color, d):
+        attributes = f'android:fillColor="{color}"\n            android:pathData="{d}"'
+        if len(d) <= 800:  # where lint starts to warn
+            return f"        <path\n            {attributes} />"
+        return ("        <!-- Long, but drawn once: icons are kept as pictures. -->\n"
+                f'        <path\n            {attributes}\n            tools:ignore="VectorPath" />')
+
+    body = "\n".join(element(color, d) for color, d in parts)
+    tools = '\n    xmlns:tools="http://schemas.android.com/tools"' if "tools:ignore" in body else ""
     xml = f"""<?xml version="1.0" encoding="utf-8"?>
 <!-- {comment} Made by tools/make_launcher_assets.py from tools/logo.svg. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
+<vector xmlns:android="http://schemas.android.com/apk/res/android"{tools}
     android:width="{side}dp"
     android:height="{side}dp"
     android:viewportWidth="{side}"
     android:viewportHeight="{side}">
     <group
         android:translateX="{_number((side - width) / 2)}"
-        android:translateY="{_number((side - MARK_HEIGHT * k) / 2)}"
+        android:translateY="{_number((side - height * k) / 2)}"
         android:scaleX="{_number(k)}"
         android:scaleY="{_number(k)}">
 {body}
@@ -216,22 +235,40 @@ def vector(path, comment, side, width, parts):
         f.write(xml)
 
 
-def colors(path):
-    """The icon's background as a color resource."""
+def background(path):
+    """The launcher icon's background: the gradient, from the top of the part the system shows
+    to its bottom."""
+    top, bottom = GRADIENT
     with open(path, "w") as f:
         f.write(f"""<?xml version="1.0" encoding="utf-8"?>
-<!-- Made by tools/make_launcher_assets.py. -->
-<resources>
-    <!-- The graphite behind the launcher icon's mark (mipmap-anydpi/ic_launcher.xml). -->
-    <color name="icon_background">#FF{BACKDROP[1:]}</color>
-</resources>
+<!-- What the launcher icon's logo stands on (mipmap-anydpi/ic_launcher.xml). Made by tools/make_launcher_assets.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M0 0H108V108H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="54"
+                android:startY="18"
+                android:endX="54"
+                android:endY="90"
+                android:startColor="#FF{top[1:]}"
+                android:endColor="#FF{bottom[1:]}" />
+        </aapt:attr>
+    </path>
+</vector>
 """)
 
 
 def kotlin(path):
     """The logo's paths and colors for the setup screens."""
-    def argb(color):
-        return f"0xFF{color[1:]}.toInt()"
+    def literal(color):
+        # Above 0x7FFFFFFF the literal is a Long.
+        return f"0x{color[1:]}" + (".toInt()" if int(color[1:3], 16) >= 0x80 else "")
 
     with open(path, "w") as f:
         f.write(f"""// Made by tools/make_launcher_assets.py from tools/logo.svg.
@@ -239,17 +276,18 @@ package io.github.hazymorning.klangbild.setup
 
 /**
  * The logo both setup screens show, as path data [WIDTH] by [HEIGHT]: the mark's left half and the
- * name in [LEAD], its right half in [QUIET]. The lead is [SILVER] on a dark background and
- * [GRAPHITE] on a light one, the other half [SLATE] on either.
+ * name in [LEAD], its right half in [QUIET], each with its color (ARGB) on a dark and on a light
+ * background.
  */
 object Logo {{
     const val WIDTH = 100f
     const val HEIGHT = {_number(HEIGHT)}f
     const val LEAD = "{LEFT}{NAME}"
     const val QUIET = "{RIGHT}"
-    const val SILVER = {argb(SILVER)}
-    const val SLATE = {argb(SLATE)}
-    const val GRAPHITE = {argb(GRAPHITE)}
+    const val LEAD_ON_DARK = {literal(LEAD_ON_DARK)}
+    const val QUIET_ON_DARK = {literal(QUIET_ON_DARK)}
+    const val LEAD_ON_LIGHT = {literal(LEAD_ON_LIGHT)}
+    const val QUIET_ON_LIGHT = {literal(QUIET_ON_LIGHT)}
 }}
 """)
 
@@ -257,13 +295,15 @@ object Logo {{
 if __name__ == "__main__":
     banner(os.path.join(RES, "drawable-xhdpi", "banner.png"))
     # The icon's layers are 108 dp, of which the system shows the middle 72 in its own shape and
-    # every shape keeps a circle of 66. The mark, ICON_MARK dp wide in the middle, stays inside it.
+    # every shape keeps a circle of 66. The logo, ICON_LOGO dp wide in the middle, stays well inside it.
     vector(os.path.join(RES, "drawable", "ic_launcher_foreground.xml"),
-           "The mark for the launcher icon, on graphite (mipmap-anydpi/ic_launcher.xml).",
-           108, ICON_MARK, [(SILVER, LEFT), (SLATE, RIGHT)])
-    colors(os.path.join(RES, "values", "colors.xml"))
+           "The logo for the launcher icon, on its gradient (mipmap-anydpi/ic_launcher.xml).",
+           108, ICON_LOGO, HEIGHT, [(LEAD_ON_DARK, LEFT), (QUIET_ON_DARK, RIGHT), (LEAD_ON_DARK, NAME)])
+    background(os.path.join(RES, "drawable", "ic_launcher_background.xml"))
+    # The mark alone, since the name couldn't be read at this size. Only its shape counts, since
+    # the system colors it, so both halves are whole.
     vector(os.path.join(RES, "drawable", "ic_notification.xml"),
            "The mark for the speaker's notification (Android needs an icon there).",
-           24, 20, [(WHITE, LEFT), (WHITE, RIGHT)])
+           24, 20, MARK_HEIGHT, [("#FFFFFFFF", LEFT), ("#FFFFFFFF", RIGHT)])
     kotlin(LOGO_KT)
     print("ok")

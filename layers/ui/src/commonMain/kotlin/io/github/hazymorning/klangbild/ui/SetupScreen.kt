@@ -29,8 +29,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import io.github.hazymorning.klangbild.color.Appearance
-import io.github.hazymorning.klangbild.color.Lamp
-import io.github.hazymorning.klangbild.color.Oklab
 import io.github.hazymorning.klangbild.domain.SetupReason
 import io.github.hazymorning.klangbild.render.ArtworkScene
 import io.github.hazymorning.klangbild.render.SceneBuilder
@@ -174,17 +172,17 @@ fun SetupScreen(
     }
 }
 
-/** The logo over the text, silver beside slate on the dark background, graphite on the light one, in the lamp's light. */
+/** The logo over the text, its right half faint: in the card's paper and white on the dark background, in the card's ink on the light one. */
 @Composable
 private fun SetupLogo(appearance: Appearance) {
-    val parts = remember { listOf(Logo.LEAD, Logo.QUIET).map { PathParser().parsePathString(it).toPath() } }
-    val colors = remember(appearance) {
-        listOf(if (appearance == Appearance.DARK) Logo.SILVER else Logo.GRAPHITE, Logo.SLATE)
-            .map { Lamp.apply(Oklab.fromArgb(it)).toArgb().asColor() }
-    }
+    val (lead, quiet) = remember { listOf(Logo.LEAD, Logo.QUIET).map { PathParser().parsePathString(it).toPath() } }
+    val dark = appearance == Appearance.DARK
+    val leadColor = (if (dark) Logo.LEAD_ON_DARK else Logo.LEAD_ON_LIGHT).asColor()
+    val quietColor = (if (dark) Logo.QUIET_ON_DARK else Logo.QUIET_ON_LIGHT).asColor()
     Canvas(Modifier.size(LOGO_WIDTH.dp, (LOGO_WIDTH * Logo.HEIGHT / Logo.WIDTH).dp)) {
         scale(size.width / Logo.WIDTH, pivot = Offset.Zero) {
-            parts.forEachIndexed { i, part -> drawPath(part, colors[i]) }
+            drawPath(lead, leadColor)
+            drawPath(quiet, quietColor)
         }
     }
 }

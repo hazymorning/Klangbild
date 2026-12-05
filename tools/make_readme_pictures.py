@@ -882,7 +882,7 @@ def download_button(scale=4, light=False):
     depth. On black, a little light catches the top edge. The first line is a step softer than
     the second, and nothing is pure white or pure black."""
     svg = os.path.join(ROOT, "tools", "download.svg")
-    (_, frame, at), (_, mark, mark_at), (_, small, small_at), (_, large, large_at) = shapes(svg)
+    (_, _, frame, at), (_, _, mark, mark_at), (_, _, small, small_at), (_, _, large, large_at) = shapes(svg)
     _, _, w, h = (float(v) for v in ET.parse(svg).getroot().get("viewBox").split())
     hairline = w / BUTTON_WIDTH
     w, h = int(math.ceil(w * scale)), int(h * scale)
