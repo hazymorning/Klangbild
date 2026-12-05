@@ -58,10 +58,10 @@ By kind:
 
 - **README:** short, addressed to the reader and never in the first person, with the longer parts
   in `<details>` sections. GitHub renders alerts like `> [!NOTE]` only outside `<details>`, so use
-  a plain quote inside one. The pictures are mockups in `docs/screenshots/`. `ReadmeShotsTest`
-  renders the screens and `tools/make_readme_pictures.py` places them in a room. Run both again
-  when the look changes. The download button links to `releases/latest/download/klangbild.apk`, so
-  every release's APK must be named `klangbild.apk`.
+  a plain quote inside one. The pictures are in `docs/screenshots/`. `ReadmeShotsTest` renders
+  the screens, and `tools/make_readme_pictures.py` places them in a room and draws the icon and
+  the download button. Run both again when the look changes. The download button links to
+  `releases/latest/download/klangbild.apk`, so every release's APK must be named `klangbild.apk`.
 - **Release notes** go in `docs/releases/<tag>.md`, under `### New`, `### Better`, `### Gone` and
   `### Bug fixes` as needed. Each point tells in plain sentences what changed, so that someone who
   has never seen the feature understands it. A point under New starts its first sentence with the
@@ -106,7 +106,7 @@ python3 ci/compare-pictures.py before/ layers/ui/build/screenshots/ changes/   #
 ./gradlew :androidApp:lintRelease                              # lint over the app and every layer
 ./gradlew :androidApp:assembleRelease                          # minified APK, signed with the debug key
 python3 tools/make_launcher_assets.py                          # banner, icons and the setup screens' logo from tools/logo.svg
-python3 tools/make_readme_pictures.py                          # the README's mockups and download button
+python3 tools/make_readme_pictures.py                          # the README's mockups, icon and download button
 ./gradlew :speaker:testAndroidHostTest --tests '*EndToEndTest*' -Pklangbild.sendspin=$PWD/venv/bin/python   # first: python3 -m venv venv && venv/bin/pip install 'aiosendspin[server]==10.2.0'
 ffmpeg -i klangbild.mp4 -an -c:v libsvtav1 -preset 5 -crf 32 -g 300 -pix_fmt yuv420p10le -svtav1-params tune=0 -f avif docs/screenshots/film.avif   # the README's video, from the promo video kept outside the repository
 ```

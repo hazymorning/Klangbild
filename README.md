@@ -1,16 +1,16 @@
-# Klangbild
+<img src="docs/screenshots/icon.svg" width="128" alt="Klangbild">
+
+Klangbild is an Android TV app that shows what's playing, and it's mostly there to look nice. The idea is to have it running in the background, where it just adds a bit to the mood.
+
+<a href="https://github.com/hazymorning/Klangbild/releases/latest/download/klangbild.apk"><img src="docs/screenshots/download.svg" width="277" alt="Download for Android TV"></a>
+
+## What it does
 
 <picture>
   <source media="(prefers-reduced-motion: no-preference)" srcset="docs/screenshots/film.avif" type="image/avif">
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/mockup-now-playing.jpg">
   <img src="docs/screenshots/mockup-now-playing-light.jpg" alt="The album cover on a TV next to the song that's playing">
 </picture>
-
-Klangbild is an Android TV app that shows what's playing, and it's mostly there to look nice. The idea is to have it running in the background, where it just adds a bit to the mood.
-
-<a href="https://github.com/hazymorning/Klangbild/releases/latest/download/klangbild.apk"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/download-button-dark.png"><img src="docs/screenshots/download-button-light.png" width="257" alt="Download for Android TV"></picture></a>
-
-## What it does
 
 It works with any speaker that's set up in Home Assistant, but it's mostly meant to be used with Music Assistant, since that lets it also show the [queue](#queue), lyrics, a few sentences about the artist and audiobook chapters. It can show what's playing in a few different ways, the music itself still gets picked in whatever app is already in use.
 
