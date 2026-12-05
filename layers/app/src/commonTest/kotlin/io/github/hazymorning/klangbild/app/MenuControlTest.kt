@@ -159,6 +159,18 @@ class MenuControlTest {
     }
 
     @Test
+    fun `a held key flips a switch once`() {
+        menu.open()
+        menu.move(+1)
+        menu.change(+1, wrap = true)
+        assertThat(state().rows[state().cursor].label).isEqualTo("Clock")
+        menu.change(+1, wrap = false)
+        repeat(6) { menu.change(+1, wrap = false, repeat = true) }
+        assertThat(settings.showClock).isFalse()
+        assertThat(applied).isEqualTo(1)
+    }
+
+    @Test
     fun `a key on a menu that has closed by itself does nothing`() {
         menu.open()
         menu.change(+1, wrap = true)
@@ -171,12 +183,16 @@ class MenuControlTest {
     }
 
     @Test
-    fun `a setting that needs something set up first opens the setup`() {
+    fun `OK on a setting that needs something set up first opens the setup, left and right do nothing`() {
         menu.open()
         menu.move(+1)
         menu.change(+1, wrap = true)
         repeat(20) { menu.move(+1) }
-        // Lyrics without Music Assistant.
+        // Artist info without Music Assistant.
+        menu.change(-1, wrap = false)
+        menu.change(+1, wrap = false)
+        assertThat(setup).isEqualTo(0)
+        assertThat(menu.isOpen).isTrue()
         menu.change(+1, wrap = true)
         assertThat(setup).isEqualTo(1)
         assertThat(menu.isOpen).isFalse()

@@ -74,6 +74,20 @@ class CoverStripTest {
     }
 
     @Test
+    fun `the covers a step beyond either end are known, and a step brings one in`() {
+        val strip = CoverStrip()
+        val e1 = song("e1", "Epsilon")
+        val f1 = song("f1", "Zeta")
+        val g1 = song("g1", "Eta")
+        val s = strip.update(d1, coming = listOf(e1, f1, g1), played = listOf(a1, b1, c1))
+        assertThat(s.albums()).containsExactly("Beta", "Gamma", "Delta", "Epsilon", "Zeta")
+        assertThat(s.beyond).containsExactly(a1, g1)
+        val forward = strip.update(e1, coming = listOf(f1, g1), played = listOf(a1, b1, c1, d1))
+        assertThat(forward.cards.last().track).isEqualTo(g1)
+        assertThat(forward.beyond).containsExactly(b1)
+    }
+
+    @Test
     fun `while the queue is not known yet, the cards behind the next one stay, but after a jump none do`() {
         val strip = CoverStrip()
         val first = strip.update(a1, coming = listOf(b1, c1))

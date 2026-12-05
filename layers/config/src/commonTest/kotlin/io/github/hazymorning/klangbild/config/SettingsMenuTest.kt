@@ -53,6 +53,31 @@ class SettingsMenuTest {
     }
 
     @Test
+    fun `a held key runs only along the scales, which stop at both ends, and every other line flips with any key`() {
+        val all = configured.copy(
+            maUrl = "http://192.168.1.5:8095",
+            maToken = "t",
+            roomLights = RoomLights(left = "light.links"),
+            ownValues = listOf(OwnValue("Außen", "sensor.outside")),
+            otherRooms = listOf("media_player.kitchen"),
+            presenceSensors = listOf("binary_sensor.couch"),
+        )
+        for (e in SettingsMenu.entries) {
+            // The sleep timer and the language are stepped elsewhere, the actions not at all.
+            val right = SettingsMenu.step(e, all, +1) ?: continue
+            if (SettingsMenu.isScale(e)) {
+                for (direction in listOf(-1, +1)) {
+                    var s = all
+                    repeat(30) { s = SettingsMenu.step(e, s, direction)!! }
+                    assertThat(SettingsMenu.step(e, s, direction)).isEqualTo(s)
+                }
+            } else {
+                assertThat(SettingsMenu.step(e, all, -1)).isEqualTo(right)
+            }
+        }
+    }
+
+    @Test
     fun `sleep time steps through the offered values, also from odd ones`() {
         assertThat(SettingsMenu.nextSleep(10, +1)).isEqualTo(15)
         assertThat(SettingsMenu.nextSleep(10, -1)).isEqualTo(5)
@@ -306,7 +331,7 @@ class SettingsMenuTest {
         assertThat(info.label).isEqualTo("Künstlerinfo")
         assertThat(info.dimmed).isTrue()
         assertThat(SettingsMenu.step(MenuEntry.ARTIST_INFO, configured, +1)).isNull()
-        assertThat(SettingsMenu.opensSetup(MenuEntry.ARTIST_INFO, configured, +1, wrap = true)).isTrue()
+        assertThat(SettingsMenu.opensSetup(MenuEntry.ARTIST_INFO, configured)).isTrue()
         val withMa = configured.copy(maUrl = "http://192.168.1.5:8095", maToken = "t")
         val on = SettingsMenu.step(MenuEntry.ARTIST_INFO, withMa, +1)!!
         assertThat(on.artistInfo).isTrue()
@@ -374,16 +399,15 @@ class SettingsMenuTest {
         assertThat(said[SpeakerLink.CONNECTED]).isEqualTo(said[SpeakerLink.CONNECTING])
         // What keeps it from playing is said only while it is on.
         assertThat(SettingsMenu.description(MenuEntry.PLAY_HERE, withMa, MenuContext(speaker = SpeakerLink.TOO_OLD), en)).doesNotContain("2.10.7")
-        // While this TV is the speaker followed, it stays on here: a step that would turn it off
-        // opens the setup instead, and the others step as ever.
+        // While this TV is the speaker followed, it stays on here: left does nothing, OK opens the
+        // setup where it would turn it off, and the other steps go as ever.
         val followed = on.copy(entityId = EntityId.THIS_TV)
         assertThat(SettingsMenu.step(MenuEntry.PLAY_HERE, followed, -1)).isNull()
-        assertThat(SettingsMenu.opensSetup(MenuEntry.PLAY_HERE, followed, -1, wrap = false)).isTrue()
-        assertThat(SettingsMenu.opensSetup(MenuEntry.PLAY_HERE, followed, +1, wrap = true)).isFalse()
+        assertThat(SettingsMenu.opensSetup(MenuEntry.PLAY_HERE, followed)).isFalse()
         val followedAlways = SettingsMenu.step(MenuEntry.PLAY_HERE, followed, +1, wrap = true)!!
         assertThat(followedAlways.playHere).isEqualTo(PlayHere.ALWAYS)
-        assertThat(SettingsMenu.opensSetup(MenuEntry.PLAY_HERE, followedAlways, +1, wrap = true)).isTrue()
-        assertThat(SettingsMenu.opensSetup(MenuEntry.PLAY_HERE, on, -1, wrap = false)).isFalse()
+        assertThat(SettingsMenu.opensSetup(MenuEntry.PLAY_HERE, followedAlways)).isTrue()
+        assertThat(SettingsMenu.opensSetup(MenuEntry.PLAY_HERE, always)).isFalse()
         assertThat(SettingsMenu.description(MenuEntry.PLAY_HERE, followed, MenuContext(), en)).contains("choose another speaker")
         // What keeps it from playing is still said then.
         assertThat(SettingsMenu.description(MenuEntry.PLAY_HERE, followed, MenuContext(speaker = SpeakerLink.TOO_OLD), en)).contains("2.10.7")
@@ -407,13 +431,13 @@ class SettingsMenuTest {
         // Playing here, which this TV turns on, stays always if it was.
         assertThat(SettingsMenu.step(MenuEntry.SPEAKER, withMa.copy(playHere = PlayHere.ALWAYS), +1)!!.playHere).isEqualTo(PlayHere.ALWAYS)
         assertThat(SettingsMenu.value(MenuEntry.SPEAKER, tv, MenuContext(speakerName = "Wohnzimmer"), de)).isEqualTo("Dieser Fernseher")
-        assertThat(SettingsMenu.opensSetup(MenuEntry.SPEAKER, tv, +1, wrap = true)).isFalse()
+        assertThat(SettingsMenu.opensSetup(MenuEntry.SPEAKER, tv)).isFalse()
         // Back again, and this TV still plays as one of the speakers.
         val back = SettingsMenu.step(MenuEntry.SPEAKER, tv, -1)!!
         assertThat(back.entityId).isEqualTo("media_player.wz")
         assertThat(back.tvSpeaker).isTrue()
         // Playing here turned off while this TV is followed goes back too.
-        assertThat(SettingsMenu.opensSetup(MenuEntry.PLAY_HERE, tv, -1, wrap = false)).isFalse()
+        assertThat(SettingsMenu.opensSetup(MenuEntry.PLAY_HERE, tv.copy(playHere = PlayHere.ALWAYS))).isFalse()
         assertThat(SettingsMenu.description(MenuEntry.PLAY_HERE, tv, MenuContext(), en)).contains("Turned off")
         val off = SettingsMenu.step(MenuEntry.PLAY_HERE, tv, -1)!!
         assertThat(off.entityId).isEqualTo("media_player.wz")
@@ -421,7 +445,7 @@ class SettingsMenuTest {
         // This TV chosen on the phone with no speaker before it: another one is chosen there.
         val only = withMa.copy(entityId = EntityId.THIS_TV, playHere = PlayHere.OPEN)
         assertThat(SettingsMenu.step(MenuEntry.SPEAKER, only, +1)).isNull()
-        assertThat(SettingsMenu.opensSetup(MenuEntry.SPEAKER, only, +1, wrap = true)).isTrue()
+        assertThat(SettingsMenu.opensSetup(MenuEntry.SPEAKER, only)).isTrue()
         assertThat(SettingsMenu.description(MenuEntry.SPEAKER, only, MenuContext(), en)).contains("QR")
     }
 }

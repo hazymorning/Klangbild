@@ -191,19 +191,25 @@ object SettingsMenu {
     fun followsThisTv(s: Settings): Boolean = s.entityId == EntityId.THIS_TV && s.tvSpeaker
 
     /**
-     * Whether a step of [e] ([direction] and [wrap] as in [step]) opens the setup: always on Set up
-     * on phone and the connections, on what needs setting up first, and on leaving this TV while no
-     * other speaker was ever followed, by Speaker or by turning playing here off.
+     * Whether OK on [e] opens the setup: always on Set up on phone and the connections, on what
+     * needs setting up first, and on leaving this TV while no other speaker was ever followed, by
+     * Speaker or by turning playing here off. Left and right never open it.
      */
-    fun opensSetup(e: MenuEntry, s: Settings, direction: Int, wrap: Boolean): Boolean {
+    fun opensSetup(e: MenuEntry, s: Settings): Boolean {
         if (e == MenuEntry.PHONE_SETUP || e == MenuEntry.CONNECTION || e == MenuEntry.MUSIC_ASSISTANT || needsSetup(e, s)) return true
         val leavesThisTv = when (e) {
             MenuEntry.SPEAKER -> true
-            MenuEntry.PLAY_HERE -> PLAY_HERE_ORDER.step(s.playHere, direction, wrap) == PlayHere.OFF
+            MenuEntry.PLAY_HERE -> PLAY_HERE_ORDER.step(s.playHere, +1, wrap = true) == PlayHere.OFF
             else -> false
         }
         return leavesThisTv && followsThisTv(s) && s.otherSpeaker == null
     }
+
+    /**
+     * Whether [e]'s values form a scale, which left and right step along up to its ends: a held
+     * key runs along it. Any other line changes once per press.
+     */
+    fun isScale(e: MenuEntry): Boolean = e in SCALES
 
     /** A line's label; the two connection lines are named after what they connect to. */
     fun label(e: MenuEntry, t: Texts): String = when (e) {
@@ -662,6 +668,12 @@ object SettingsMenu {
     private val MOTION_ORDER = listOf(MotionLevel.OFF, MotionLevel.GENTLE, MotionLevel.MEDIUM, MotionLevel.LIVELY)
     private val BRIGHTNESS_ORDER = RoomLightBrightness.entries
     val LANGUAGE_ORDER = listOf(AppLanguage.SYSTEM, AppLanguage.ENGLISH, AppLanguage.GERMAN)
+
+    private val SCALES = setOf(
+        MenuEntry.VIEW, MenuEntry.QUEUE, MenuEntry.APPEARANCE, MenuEntry.INTENSITY, MenuEntry.MOTION, MenuEntry.TRACK_NUMBER,
+        MenuEntry.VOLUME, MenuEntry.LYRICS_DELAY, MenuEntry.BRIGHTNESS, MenuEntry.SLEEP_TIMER, MenuEntry.SLEEP_AFTER,
+        MenuEntry.PLAY_HERE, MenuEntry.LANGUAGE,
+    )
 
     /** The next offered value from [minutes] (which may be any value set from outside). */
     fun nextSleep(minutes: Int, direction: Int, wrap: Boolean = false): Int {

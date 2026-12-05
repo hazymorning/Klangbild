@@ -5,8 +5,11 @@ data class StripCard(val id: Long, val track: TrackInfo) {
     val picture: String get() = track.pictureKey
 }
 
-/** Cover Flow's cards in play order: the card at [current] is in the middle. */
-data class Strip(val cards: List<StripCard>, val current: Int) {
+/**
+ * Cover Flow's cards in play order: the card at [current] is in the middle. [beyond] has the
+ * tracks of the covers a step brings in at either end, which no card shows yet.
+ */
+data class Strip(val cards: List<StripCard>, val current: Int, val beyond: List<TrackInfo>) {
     val middle: StripCard get() = cards[current]
 }
 
@@ -63,13 +66,15 @@ class CoverStrip {
             history.addAll(cards.asReversed())
         }
         val reuse = (upcoming + listOfNotNull(spare)).associateBy { it.picture }
-        upcoming = if (coming == null) {
+        val ahead = coming?.let { distinct(it, now.picture) }
+        upcoming = if (ahead == null) {
             stays.take(SIDE)
         } else {
-            distinct(coming, now.picture).take(SIDE).map { t -> reuse[t.pictureKey]?.copy(track = t) ?: card(t) }
+            ahead.take(SIDE).map { t -> reuse[t.pictureKey]?.copy(track = t) ?: card(t) }
         }
         val shown = history.takeLast(SIDE)
-        return Strip(shown + now + upcoming, shown.size)
+        val beyond = listOfNotNull(history.getOrNull(history.size - SIDE - 1)?.track, ahead?.getOrNull(SIDE))
+        return Strip(shown + now + upcoming, shown.size, beyond)
     }
 
     /** Forgets everything (another speaker, or no screen shows the music any more). */

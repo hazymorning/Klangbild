@@ -110,9 +110,10 @@ internal class MenuControl(private val host: ControllerHost, private val sleep: 
 
     /**
      * OK or right on a group opens it, on its first line. On a setting, changes it: left (-1) or
-     * right (+1) along its scale; OK goes round ([wrap]). Set up on phone, the connection lines and the lines that
-     * need something set up first, open the setup code. A held key ([repeat]) runs along a scale,
-     * but never opens a group, nor goes on into the group it has just opened.
+     * right (+1) along its scale; OK goes round ([wrap]). OK on Set up on phone, the connection
+     * lines and the lines that need something set up first opens the setup code. A held key
+     * ([repeat]) runs along a scale and changes nothing else: it flips no switch, opens no group,
+     * and does nothing in the group it has just opened.
      */
     fun change(direction: Int, wrap: Boolean, repeat: Boolean = false) {
         // Read together: the menu may close by itself at any moment (expire).
@@ -144,11 +145,12 @@ internal class MenuControl(private val host: ControllerHost, private val sleep: 
             c to group
         }
         val entry = SettingsMenu.entriesOf(group).getOrNull(c) ?: return
+        if (repeat && !SettingsMenu.isScale(entry)) return
         val s = host.settings
         when {
             // Set up on phone, the connections, what needs them or lights or values first, and
             // another speaker than this TV are set up on the phone.
-            SettingsMenu.opensSetup(entry, s, direction, wrap) -> {
+            wrap && SettingsMenu.opensSetup(entry, s) -> {
                 synchronized(host.lock) {
                     cursor = null
                     section = null
@@ -160,8 +162,8 @@ internal class MenuControl(private val host: ControllerHost, private val sleep: 
             // The language is kept by the system (or, before API 33, by the app on its own).
             entry == MenuEntry.LANGUAGE -> host.language = SettingsMenu.LANGUAGE_ORDER.step(host.language, direction, wrap)
             // OK shows a new version's notes, or asks for one, also while Klangbild doesn't look
-            // for them by itself. A held OK does it once.
-            entry == MenuEntry.UPDATE -> if (wrap && !repeat) {
+            // for them by itself.
+            entry == MenuEntry.UPDATE -> if (wrap) {
                 if (host.update.available == null) {
                     host.updateOk()
                 } else {

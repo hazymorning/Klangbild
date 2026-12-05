@@ -8,8 +8,6 @@ import assertk.assertions.isNull
 import assertk.assertions.isFalse
 import assertk.assertions.isTrue
 import io.github.hazymorning.klangbild.config.QueueDisplay
-import io.github.hazymorning.klangbild.config.SecretBox
-import io.github.hazymorning.klangbild.config.SettingsStore
 import io.github.hazymorning.klangbild.config.ValueStore
 import io.github.hazymorning.klangbild.data.ha.HaDevice
 import io.github.hazymorning.klangbild.data.httpClient
@@ -17,12 +15,6 @@ import io.github.hazymorning.klangbild.domain.Screen
 import io.github.hazymorning.klangbild.domain.SetupReason
 import io.github.hazymorning.klangbild.domain.TimeText
 import io.github.hazymorning.klangbild.render.ScreenSpec
-import io.github.hazymorning.klangbild.setup.SetupInfo
-import io.github.hazymorning.klangbild.setup.SetupServer
-import io.github.hazymorning.klangbild.text.AppLanguage
-import io.github.hazymorning.klangbild.text.LanguageStore
-import io.github.hazymorning.klangbild.text.Locale
-import io.github.hazymorning.klangbild.text.Localizer
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -31,8 +23,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -366,34 +356,5 @@ class NowPlayingControllerTest {
     }
 
     private fun controller(values: ValueStore, now: () -> Long = { System.currentTimeMillis() }, device: HaDevice? = null, scope: CoroutineScope = this.scope) =
-        NowPlayingController(scope, http, http, SettingsStore(values, PlainBox), Localizer(English), { null }, { _, _ -> NoSetupPage }, QuietLog, now, device = device)
-
-    /** Keeps secrets as they are. */
-    private object PlainBox : SecretBox {
-        override fun seal(plain: String) = plain
-
-        override fun open(stored: String) = stored
-
-        override fun isPlain(stored: String) = false
-    }
-
-    private object English : LanguageStore {
-        override fun get() = AppLanguage.ENGLISH
-
-        override fun set(language: AppLanguage) = Unit
-
-        override fun systemLocales() = listOf(Locale("en", "US"))
-
-        override fun clock24(locales: List<Locale>) = false
-    }
-
-    /** A setup page that is never served. */
-    private object NoSetupPage : SetupServer {
-        override val info: StateFlow<SetupInfo?> = MutableStateFlow(null)
-        override val origin: String? = null
-
-        override fun start() = Unit
-
-        override fun stop() = Unit
-    }
+        testController(scope, http, values, now, device)
 }
