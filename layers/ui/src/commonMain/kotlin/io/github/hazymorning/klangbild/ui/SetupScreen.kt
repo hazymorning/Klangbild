@@ -2,13 +2,8 @@ package io.github.hazymorning.klangbild.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -17,6 +12,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
@@ -39,11 +36,13 @@ import io.github.hazymorning.klangbild.setup.SetupInfo
 import io.github.hazymorning.klangbild.text.Strings
 import io.github.hazymorning.klangbild.ui.stage.CoverLayer
 import io.github.hazymorning.klangbild.ui.stage.BaseWall
+import io.github.hazymorning.klangbild.ui.stage.Rhythm
 import io.github.hazymorning.klangbild.ui.stage.WallLayer
 import io.github.hazymorning.klangbild.ui.stage.asColor
 import io.github.hazymorning.klangbild.ui.text.BalancedText
 import io.github.hazymorning.klangbild.ui.text.lineBalancer
 import io.github.hazymorning.klangbild.ui.text.sentenceLineBreak
+import io.github.hazymorning.klangbild.ui.theme.Fonts
 import io.github.hazymorning.klangbild.ui.theme.faces
 import io.github.hazymorning.klangbild.ui.theme.textType
 import io.github.hazymorning.klangbild.ui.theme.titleType
@@ -68,7 +67,8 @@ object SetupArt {
  * Setup: the QR code stands where the artwork would, in the same light, and beside it, under the
  * logo, two sentences say what to do. The six-digit code, which the setup page asks for when its
  * address is typed by hand, is set large. Code and text stand as one group in the middle of the
- * screen: as much room left of the code as right of the longest line.
+ * screen: as much room left of the code as right of the longest line. The column is spaced and
+ * centered on the card as the stage's text block is, so the card stays the larger of the two.
  */
 @Composable
 fun SetupScreen(
@@ -137,36 +137,51 @@ fun SetupScreen(
         Box(Modifier.fillMaxSize().graphicsLayer { translationX = shift.dp.roundToPx().toFloat() }) {
             WallLayer(scene)
             CoverLayer(scene)
-            // The block hangs from the card's top edge: the logo's top on it.
             Layout(
                 modifier = Modifier.fillMaxSize(),
                 content = {
-                    Column(Modifier.width(layout.columnWidth.dp)) {
-                        SetupLogo(p.appearance)
-                        Spacer(Modifier.height(14.dp))
-                        BalancedText(AnnotatedString(lead), leadStyle)
-                        Spacer(Modifier.height(20.dp))
-                        BalancedText(AnnotatedString(text), body)
-                        Spacer(Modifier.height(30.dp))
-                        BasicText(t[Strings.setupCode], style = label)
-                        Spacer(Modifier.height(2.dp))
-                        BasicText(code, style = codeStyle)
-                        Spacer(Modifier.height(8.dp))
-                        BalancedText(address, addressStyle)
-                    }
+                    SetupLogo(p.appearance)
+                    BalancedText(AnnotatedString(lead), leadStyle)
+                    BalancedText(AnnotatedString(text), body)
+                    BasicText(t[Strings.setupCode], style = label)
+                    BasicText(code, style = codeStyle)
+                    BalancedText(address, addressStyle)
+                    if (hint != null) BasicText(hint, style = label)
                 },
             ) { measurables, constraints ->
-                val block = measurables.first().measure(Constraints())
-                layout(constraints.maxWidth, constraints.maxHeight) {
-                    block.place((layout.columnLeft * density).roundToInt(), (layout.artTop * density).roundToInt())
+                val column = Constraints(maxWidth = layout.columnWidth.dp.roundToPx())
+                val logo = measurables.first().measure(column)
+                val texts = measurables.drop(1).map { it.measure(column) }
+                // Each text's style and the gap from the descenders above it to its cap height,
+                // the logo's lowest point counting as descenders.
+                val lines = with(Rhythm) {
+                    listOfNotNull(
+                        leadStyle to outerGap(leadStyle, body),
+                        body to entryGap(leadStyle, body),
+                        label to outerGap(leadStyle, body),
+                        codeStyle to innerGap(label, codeStyle),
+                        addressStyle to entryGap(codeStyle, addressStyle),
+                        hint?.let { label to outerGap(leadStyle, body) },
+                    )
                 }
-            }
-            if (hint != null) {
-                BasicText(
-                    hint,
-                    style = label,
-                    modifier = Modifier.offset(layout.columnLeft.dp, (layout.artTop + layout.art - 18f).dp),
-                )
+                val tops = IntArray(texts.size)
+                var above = logo.height.toFloat()
+                var lastBaseline = 0
+                texts.forEachIndexed { i, text ->
+                    val (style, gap) = lines[i]
+                    val size = style.fontSize.toPx()
+                    tops[i] = (above + gap + size * Fonts.CAP_HEIGHT).roundToInt() - text[FirstBaseline]
+                    lastBaseline = tops[i] + text[LastBaseline]
+                    above = lastBaseline + size * Fonts.DESCENT
+                }
+                // Centered on the card from the logo's top to the last baseline, as the stage
+                // centers its text block.
+                val x = (layout.columnLeft * density).roundToInt()
+                val y = (layout.textCenter * density - lastBaseline / 2f).roundToInt()
+                layout(constraints.maxWidth, constraints.maxHeight) {
+                    logo.place(x, y)
+                    texts.forEachIndexed { i, text -> text.place(x, y + tops[i]) }
+                }
             }
         }
     }

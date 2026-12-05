@@ -13,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isGreaterThan
+import assertk.assertions.isGreaterThanOrEqualTo
 import assertk.assertions.isLessThanOrEqualTo
 import io.github.hazymorning.klangbild.art.SyntheticCover
 import io.github.hazymorning.klangbild.config.Settings
@@ -244,6 +245,23 @@ class CenteringTest {
             val card = ink.box(0, 0, 960, 1080)
             assertThat(abs(card.left - (1919 - all.right)), name = "$reason: left of the code, right of the longest line").isLessThanOrEqualTo(6)
             assertThat(abs(card.top - (1079 - card.bottom)), name = "$reason: above and below the code").isLessThanOrEqualTo(1)
+        }
+    }
+
+    @Test
+    fun theSetupColumnStandsInTheMiddleOfTheCardAndInsideItsEdges() {
+        val info = SetupInfo(url = "http://192.168.1.23:8765", code = "482913", qr = QrCode.matrix("http://192.168.1.23:8765/?code=482913"))
+        val radius = StageGrid(tv).radius * tv.density
+        for (t in listOf(Fixtures.texts, TestTexts.english())) for (reason in SetupReason.entries) {
+            val ink = render { Fixtures.Still(t) { SetupScreen(reason, info, SetupArt.scene(info, tv)) } }
+            val card = ink.box(0, 0, 960, 1080)
+            val column = ink.lines(ink.runs(card.top, card.bottom).first().right + 1)
+            val name = "$reason (${t.locale.language})"
+            // Measured as the stage measures its text block: from the logo's top to the last baseline.
+            val middle = (column.first().inkTop + column.last().baseline) / 2f
+            assertThat(abs(middle - (card.top + card.bottom) / 2f), name = "$name: the column's middle off the card's").isLessThanOrEqualTo(1f)
+            assertThat(column.first().inkTop - card.top.toFloat(), name = "$name: above the logo").isGreaterThanOrEqualTo(radius)
+            assertThat(card.bottom - column.last().inkBottom.toFloat(), name = "$name: below the last line").isGreaterThanOrEqualTo(radius)
         }
     }
 
