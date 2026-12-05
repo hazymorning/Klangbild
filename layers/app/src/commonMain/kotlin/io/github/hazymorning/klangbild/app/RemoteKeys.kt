@@ -29,8 +29,11 @@ class RemoteKeys(private val controller: NowPlayingController, private val now: 
     /** The keys that went down here and are not let go yet. */
     private val pressed = mutableSetOf<RemoteKey>()
 
-    /** The key that brought the dark screen back (no one was in the room): until it is let go it does nothing else. */
-    private var waking: RemoteKey? = null
+    /**
+     * The key that brought the dark screen back (no one was in the room), or opened the settings
+     * or the quick settings: until it is let go it does nothing else.
+     */
+    private var spent: RemoteKey? = null
 
     private var centerLongPressed = false
     private var sideLongPressed = false
@@ -48,8 +51,8 @@ class RemoteKeys(private val controller: NowPlayingController, private val now: 
     /** [key] going down, [repeat] times repeated while held. True asks the platform to follow it for a long press and its release. */
     fun down(key: RemoteKey, repeat: Int): Boolean {
         // Someone is in the room; on the dark screen the key only brings the picture back.
-        if (repeat == 0 && controller.keyPressed()) waking = key
-        if (key == waking) return false
+        if (repeat == 0 && controller.keyPressed()) spent = key
+        if (key == spent) return false
         if (repeat == 0) pressed += key
         // The quick settings take their keys first.
         if (quick.isOpen && quickKey(key)) return false
@@ -112,10 +115,14 @@ class RemoteKeys(private val controller: NowPlayingController, private val now: 
                 } else if (repeat == 0 && quickKeys) {
                     // Down: the quick settings rise from the bottom edge. Up: the settings open.
                     if (key == RemoteKey.DOWN) quick.open() else menu.open()
+                    spent = key
                     peek()
                 }
             }
-            RemoteKey.MENU -> menu.open()
+            RemoteKey.MENU -> if (repeat == 0) {
+                menu.open()
+                spent = key
+            }
         }
         return false
     }
@@ -135,6 +142,7 @@ class RemoteKeys(private val controller: NowPlayingController, private val now: 
             RemoteKey.MENU -> {
                 quick.close()
                 menu.open()
+                spent = key
             }
             else -> return false
         }
@@ -184,7 +192,7 @@ class RemoteKeys(private val controller: NowPlayingController, private val now: 
      * screensaver, say).
      */
     fun up(key: RemoteKey, followed: Boolean, canceled: Boolean) {
-        if (key == waking) waking = null
+        if (key == spent) spent = null
         if (!pressed.remove(key)) return
         if (key == RemoteKey.OK) {
             if (!centerLongPressed && !canceled) onCenterPressed()
