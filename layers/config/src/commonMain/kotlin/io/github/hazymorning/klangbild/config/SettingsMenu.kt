@@ -205,6 +205,12 @@ object SettingsMenu {
         return leavesThisTv && followsThisTv(s) && s.otherSpeaker == null
     }
 
+    /**
+     * Whether [e]'s values form a scale, which left and right step along up to its ends: a held
+     * key runs along it. Any other line changes once per press.
+     */
+    fun isScale(e: MenuEntry): Boolean = e in SCALES
+
     /** A line's label; the two connection lines are named after what they connect to. */
     fun label(e: MenuEntry, t: Texts): String = when (e) {
         MenuEntry.CONNECTION -> HOME_ASSISTANT
@@ -662,6 +668,12 @@ object SettingsMenu {
     private val MOTION_ORDER = listOf(MotionLevel.OFF, MotionLevel.GENTLE, MotionLevel.MEDIUM, MotionLevel.LIVELY)
     private val BRIGHTNESS_ORDER = RoomLightBrightness.entries
     val LANGUAGE_ORDER = listOf(AppLanguage.SYSTEM, AppLanguage.ENGLISH, AppLanguage.GERMAN)
+
+    private val SCALES = setOf(
+        MenuEntry.VIEW, MenuEntry.QUEUE, MenuEntry.APPEARANCE, MenuEntry.INTENSITY, MenuEntry.MOTION, MenuEntry.TRACK_NUMBER,
+        MenuEntry.VOLUME, MenuEntry.LYRICS_DELAY, MenuEntry.BRIGHTNESS, MenuEntry.SLEEP_TIMER, MenuEntry.SLEEP_AFTER,
+        MenuEntry.PLAY_HERE, MenuEntry.LANGUAGE,
+    )
 
     /** The next offered value from [minutes] (which may be any value set from outside). */
     fun nextSleep(minutes: Int, direction: Int, wrap: Boolean = false): Int {

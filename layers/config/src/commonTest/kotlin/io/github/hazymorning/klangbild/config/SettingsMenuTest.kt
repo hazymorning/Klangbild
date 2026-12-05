@@ -53,6 +53,31 @@ class SettingsMenuTest {
     }
 
     @Test
+    fun `a held key runs only along the scales, which stop at both ends, and every other line flips with any key`() {
+        val all = configured.copy(
+            maUrl = "http://192.168.1.5:8095",
+            maToken = "t",
+            roomLights = RoomLights(left = "light.links"),
+            ownValues = listOf(OwnValue("Außen", "sensor.outside")),
+            otherRooms = listOf("media_player.kitchen"),
+            presenceSensors = listOf("binary_sensor.couch"),
+        )
+        for (e in SettingsMenu.entries) {
+            // The sleep timer and the language are stepped elsewhere, the actions not at all.
+            val right = SettingsMenu.step(e, all, +1) ?: continue
+            if (SettingsMenu.isScale(e)) {
+                for (direction in listOf(-1, +1)) {
+                    var s = all
+                    repeat(30) { s = SettingsMenu.step(e, s, direction)!! }
+                    assertThat(SettingsMenu.step(e, s, direction)).isEqualTo(s)
+                }
+            } else {
+                assertThat(SettingsMenu.step(e, all, -1)).isEqualTo(right)
+            }
+        }
+    }
+
+    @Test
     fun `sleep time steps through the offered values, also from odd ones`() {
         assertThat(SettingsMenu.nextSleep(10, +1)).isEqualTo(15)
         assertThat(SettingsMenu.nextSleep(10, -1)).isEqualTo(5)

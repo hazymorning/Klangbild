@@ -159,6 +159,18 @@ class MenuControlTest {
     }
 
     @Test
+    fun `a held key flips a switch once`() {
+        menu.open()
+        menu.move(+1)
+        menu.change(+1, wrap = true)
+        assertThat(state().rows[state().cursor].label).isEqualTo("Clock")
+        menu.change(+1, wrap = false)
+        repeat(6) { menu.change(+1, wrap = false, repeat = true) }
+        assertThat(settings.showClock).isFalse()
+        assertThat(applied).isEqualTo(1)
+    }
+
+    @Test
     fun `a key on a menu that has closed by itself does nothing`() {
         menu.open()
         menu.change(+1, wrap = true)
