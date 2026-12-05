@@ -304,7 +304,7 @@
     <string name="setup_change">Am Handy einrichten</string>
     <string name="setup_text">Scanne den Code mit der Kamera. Auf der Seite meldest du dich bei Home Assistant an und wählst den Lautsprecher.</string>
     <string name="setup_text_rejected">Scanne den Code und melde dich auf der Seite neu bei Home Assistant an.</string>
-    <string name="setup_text_requested">Scanne den Code mit der Kamera. Auf der Seite änderst du die Verbindung und den Lautsprecher und wählst andere Räume, Lichter, Präsenzmelder, Tasten und Werte.</string>
+    <string name="setup_text_requested">Scanne den Code mit der Kamera und ändere die Einrichtung auf der Seite.</string>
     <string name="setup_back">Zurück schließt</string>
     <string name="setup_code">Code</string>
     <string name="setup_in_browser">oder im Browser:</string>

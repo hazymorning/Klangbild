@@ -322,7 +322,7 @@
     <string name="setup_change">Set up on phone</string>
     <string name="setup_text">Scan the code with your camera. On the page you sign in to Home Assistant and choose the speaker.</string>
     <string name="setup_text_rejected">Scan the code and sign in to Home Assistant again on the page.</string>
-    <string name="setup_text_requested">Scan the code with your camera. On the page you change the connection and the speaker, and choose other rooms, lights, sensors, buttons and values.</string>
+    <string name="setup_text_requested">Scan the code with your camera and change the setup on the page.</string>
     <string name="setup_back">Back closes</string>
     <string name="setup_code">Code</string>
     <string name="setup_in_browser">or in a browser:</string>

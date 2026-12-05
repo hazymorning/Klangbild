@@ -36,6 +36,9 @@ object SetupPage {
         return page
     }
 
+    /** [argb] as a CSS color, #rrggbbaa. */
+    private fun css(argb: Int): String = "#" + listOf(16, 8, 0, 24).joinToString("") { ((argb ushr it) and 0xFF).toString(16).padStart(2, '0') }
+
     /** [s] safe in HTML text and attribute values. */
     private fun escape(s: String): String = buildString(s.length) {
         for (c in s) {
@@ -166,18 +169,22 @@ object SetupPage {
   :root {
     --wall: #0f0d0c; --card: #171412; --line: #2c2723; --ink: #ebe3d8; --muted: #b3a89b;
     --faint: #8a8076; --accent: #ebe3d8; --on-accent: #141110; --bad: #e0876f;
+    --logo: ${css(Logo.LEAD_ON_DARK)}; --logo-quiet: ${css(Logo.QUIET_ON_DARK)};
   }
   @media (prefers-color-scheme: light) {
     :root {
       --wall: #ebe6df; --card: #f6f2ec; --line: #d6cec4; --ink: #2b2622; --muted: #5e554d;
       --faint: #7a7067; --accent: #2b2622; --on-accent: #f6f2ec; --bad: #a8442e;
+      --logo: ${css(Logo.LEAD_ON_LIGHT)}; --logo-quiet: ${css(Logo.QUIET_ON_LIGHT)};
     }
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--wall); color: var(--ink); }
   body { font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
          padding: max(28px, env(safe-area-inset-top)) 22px 48px; max-width: 560px; margin: 0 auto; }
-  h1 { font-size: 36px; font-weight: 500; line-height: 1.1; margin: 8px 0 4px; letter-spacing: -0.01em; }
+  h1 { margin: 8px 0 18px; }
+  h1 svg { display: block; width: 88px; height: auto; }
+  h1 .lead { fill: var(--logo); } h1 .quiet { fill: var(--logo-quiet); }
   .sub { color: var(--muted); margin: 0 0 28px; }
   section { border-top: 1px solid var(--line); padding: 22px 0 8px; }
   h2 { font-size: 17px; font-weight: 600; color: var(--ink); margin: 0 0 6px; }
@@ -229,7 +236,7 @@ object SetupPage {
 </style>
 </head>
 <body>
-  <h1>Klangbild</h1>
+  <h1><svg viewBox="0 0 ${Logo.WIDTH} ${Logo.HEIGHT}" role="img" aria-label="Klangbild"><path class="lead" d="${Logo.LEAD}"/><path class="quiet" d="${Logo.QUIET}"/></svg></h1>
   <p class="sub">{{subtitle}}</p>
 
   <section id="codeBox" class="__CODE_HIDDEN__">

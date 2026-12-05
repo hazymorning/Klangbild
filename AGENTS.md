@@ -58,10 +58,10 @@ By kind:
 
 - **README:** short, addressed to the reader and never in the first person, with the longer parts
   in `<details>` sections. GitHub renders alerts like `> [!NOTE]` only outside `<details>`, so use
-  a plain quote inside one. The pictures are mockups in `docs/screenshots/`. `ReadmeShotsTest`
-  renders the screens and `tools/make_readme_pictures.py` places them in a room. Run both again
-  when the look changes. The download button links to `releases/latest/download/klangbild.apk`, so
-  every release's APK must be named `klangbild.apk`.
+  a plain quote inside one. The pictures are in `docs/screenshots/`. `ReadmeShotsTest` renders
+  the screens, and `tools/make_readme_pictures.py` places them in a room and draws the icon and
+  the download button. Run both again when the look changes. The download button links to
+  `releases/latest/download/klangbild.apk`, so every release's APK must be named `klangbild.apk`.
 - **Release notes** go in `docs/releases/<tag>.md`, under `### New`, `### Better`, `### Gone` and
   `### Bug fixes` as needed. Each point tells in plain sentences what changed, so that someone who
   has never seen the feature understands it. A point under New starts its first sentence with the
@@ -105,8 +105,8 @@ export LC_ALL=C.UTF-8                                          # test names and 
 python3 ci/compare-pictures.py before/ layers/ui/build/screenshots/ changes/   # compares with a copy made before the change, changed pictures go to changes/
 ./gradlew :androidApp:lintRelease                              # lint over the app and every layer
 ./gradlew :androidApp:assembleRelease                          # minified APK, signed with the debug key
-python3 tools/make_launcher_assets.py                          # banner and icons from tools/logo.svg
-python3 tools/make_readme_pictures.py                          # the README's mockups and download button
+python3 tools/make_launcher_assets.py                          # banner, icons and the setup screens' logo from tools/logo.svg
+python3 tools/make_readme_pictures.py                          # the README's mockups, icon and download button
 ./gradlew :speaker:testAndroidHostTest --tests '*EndToEndTest*' -Pklangbild.sendspin=$PWD/venv/bin/python   # first: python3 -m venv venv && venv/bin/pip install 'aiosendspin[server]==10.2.0'
 ffmpeg -i klangbild.mp4 -an -c:v libsvtav1 -preset 5 -crf 32 -g 300 -pix_fmt yuv420p10le -svtav1-params tune=0 -f avif docs/screenshots/film.avif   # the README's video, from the promo video kept outside the repository
 ```
@@ -283,7 +283,8 @@ are in the code, and the tests named here check them.
 - Klangbild saves the state of the lights behind the TV with `scene.create` before taking them
   over and restores it afterward. If someone else changes a light, Klangbild leaves it alone until
   the next time music starts.
-- The setup page on the phone uses the phone's own system font, in sentence case, with no icons,
-  shadows, gradients or pill buttons, and follows the phone's light or dark mode. Its server only
-  runs while the setup screen is open, only answers requests for its own address, only accepts API
-  calls as JSON from its own page with the six-digit code, and closes slow connections.
+- The setup page on the phone uses the phone's own system font under the logo, in sentence case,
+  with no icons, shadows, gradients or pill buttons, and follows the phone's light or dark mode.
+  Its server only runs while the setup screen is open, only answers requests for its own address,
+  only accepts API calls as JSON from its own page with the six-digit code, and closes slow
+  connections.

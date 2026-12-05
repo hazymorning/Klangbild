@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Sets the README's screens in a room and saves its pictures, and draws the download button.
+"""Sets the README's screens in a room and saves its pictures, and draws its icon and download
+button.
 
 Usage: python3 tools/make_readme_pictures.py [names]   (needs Pillow and numpy; names such as
-download_buttons make only those pictures)
+icon make only those pictures)
 
 Render the screens first:
     ./gradlew :ui:testAndroidHostTest --tests '*ReadmeShotsTest*' -Pklangbild.pictures -Proborazzi.test.record=true
@@ -28,7 +29,7 @@ OUT = os.path.join(ROOT, "docs", "screenshots")
 FONTS = os.path.join(ROOT, "layers", "ui", "src", "androidMain", "res", "font")
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from make_launcher_assets import coverage, outlines, shapes  # noqa: E402  (the same drawing as the TV's banner)
+from make_launcher_assets import GRADIENT, HEIGHT, ICON_LOGO, LOGO, shapes  # noqa: E402  (the logo as the TV shows it)
 
 
 # Color ---------------------------------------------------------------------------------------
@@ -856,70 +857,46 @@ def day_and_night():
     save(np.concatenate([day, night], axis=1), "day-and-night.jpg")
 
 
-def inset(polygons, d):
-    """Convex outlines moved inward by [d]."""
-    out = []
-    for poly in polygons:
-        p = np.asarray(poly, dtype=np.float64)
-        p = p[np.r_[True, np.hypot(*np.diff(p, axis=0).T) > 1e-9]]
-        t = np.roll(p, -1, axis=0) - np.roll(p, 1, axis=0)
-        t /= np.hypot(t[:, 0], t[:, 1])[:, None]
-        n = np.stack([t[:, 1], -t[:, 0]], axis=1)
-        if np.mean(np.sum(n * (p.mean(axis=0) - p), axis=1)) < 0:
-            n = -n
-        out.append(p + n * d)
-    return out
+# The icon and the download button ------------------------------------------------------------
+
+def tile(name, w, h, radius, title, at, parts):
+    """Writes an SVG [w] × [h] px: [parts] (as shapes gives them) moved by the transform [at], on
+    the launcher icon's gradient in a box with corners of [radius] px."""
+    top, bottom = GRADIENT
+    paths = "".join(f'\n<path fill="{fill}"' + (f' fill-opacity="{opacity:g}"' if opacity < 1 else "") + f' d="{d}"/>'
+                    for fill, opacity, d, _ in parts)
+    path = os.path.join(OUT, name)
+    with open(path, "w") as f:
+        f.write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}">\n'
+                f"<title>{title}</title>\n"
+                f'<defs><linearGradient id="g" x2="0" y2="1"><stop offset="0" stop-color="{top}"/>'
+                f'<stop offset="1" stop-color="{bottom}"/></linearGradient></defs>\n'
+                f'<rect width="{w}" height="{h}" rx="{radius}" fill="url(#g)"/>\n'
+                f'<g transform="{at}">{paths}\n</g>\n</svg>\n')
+    print(path, f"{w}x{h}")
 
 
-# The README shows the button this many px wide, so its hairline is one px there.
-BUTTON_WIDTH = 257
+def icon(size=128):
+    """The launcher icon as the README shows it, [size] px: the part the system shows (72 dp),
+    with the corners of a launcher's rounded square."""
+    k = ICON_LOGO * size / 72 / 100
+    at = f"translate({(size - 100 * k) / 2:.6g} {(size - HEIGHT * k) / 2:.6g}) scale({k:.6g})"
+    tile("icon.svg", size, size, round(size * 0.18), "Klangbild", at, shapes(LOGO))
 
 
-def download_button(scale=4, light=False):
-    """The README's download button from tools/download.svg, a store badge with the mark and
-    "Download for Android TV": black for dark pages and white for light ones. A hairline edge
-    keeps its shape on a page of the same color, and a gradient too faint to see as one gives it
-    depth. On black, a little light catches the top edge. The first line is a step softer than
-    the second, and nothing is pure white or pure black."""
-    svg = os.path.join(ROOT, "tools", "download.svg")
-    (_, frame, at), (_, mark, mark_at), (_, small, small_at), (_, large, large_at) = shapes(svg)
-    _, _, w, h = (float(v) for v in ET.parse(svg).getroot().get("viewBox").split())
-    hairline = w / BUTTON_WIDTH
-    w, h = int(math.ceil(w * scale)), int(h * scale)
-    zoom = np.diag([scale, scale, 1.0])
-    edge = outlines(frame, zoom @ at)
-    shape = coverage(edge, w, h)
-    rim = (shape - coverage(inset(edge, hairline * scale), w, h))[..., None]
-    v = ((np.arange(h) + 0.5) / h)[:, None, None]
-    if light:
-        top, bottom, line, line_a = (255, 255, 255), (244, 244, 247), (0, 0, 0), 0.16
-        first, second, catch = (92, 92, 98), (22, 22, 24), 0.0
-    else:
-        top, bottom, line, line_a = (25, 25, 28), (5, 5, 6), (255, 255, 255), 0.22
-        first, second, catch = (200, 200, 206), (246, 246, 248), 0.10
-    img = np.asarray(top, dtype=np.float64) * (1 - v) + np.asarray(bottom, dtype=np.float64) * v + np.zeros((1, w, 1))
-    if catch:
-        light_rim = (shape - coverage(inset(edge, 1.1 * hairline * scale), w, h))[..., None]
-        img += (255 - img) * light_rim * catch * np.clip(1 - v / 0.5, 0, 1) ** 2
-    img = img * (1 - rim * line_a) + np.asarray(line, dtype=np.float64) * rim * line_a
-    for d, m, color in ((mark, mark_at, second), (large, large_at, second), (small, small_at, first)):
-        a = coverage(outlines(d, zoom @ m), w, h)[..., None]
-        img = img * (1 - a) + np.asarray(color, dtype=np.float64) * a
-    rgba = np.dstack([np.clip(img, 0, 255), shape * 255])
-    os.makedirs(OUT, exist_ok=True)
-    path = os.path.join(OUT, "download-button-light.png" if light else "download-button-dark.png")
-    Image.fromarray(np.round(rgba).astype(np.uint8), "RGBA").save(path, optimize=True)
-    print(path, os.path.getsize(path) // 1024, "KB", f"{w}x{h}")
-
-
-def download_buttons():
-    download_button()
-    download_button(light=True)
+def download_button(height=56, pad=26, radius=13):
+    """The download button: the words from tools/download.svg, set in Jost with their caps in the
+    middle of their line, on the icon's gradient with [pad] px at both ends."""
+    words = os.path.join(ROOT, "tools", "download.svg")
+    _, _, w, line = (float(v) for v in ET.parse(words).getroot().get("viewBox").split())
+    width = round(w + 2 * pad)
+    at = f"translate({(width - w) / 2:.6g} {(height - line) / 2:.6g})"
+    tile("download.svg", width, height, radius, "Download for Android TV", at, shapes(words))
 
 
 if __name__ == "__main__":
-    # Pictures named on the command line (like download_buttons) are made alone; without names, all of them.
-    steps = [now_playing, now_playing_light, queue_ways, day_and_night, download_buttons]
+    # Pictures named on the command line (like icon) are made alone; without names, all of them.
+    steps = [now_playing, now_playing_light, queue_ways, day_and_night, icon, download_button]
     names = sys.argv[1:] or [step.__name__ for step in steps]
     for step in steps:
         if step.__name__ in names:
