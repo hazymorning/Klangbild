@@ -191,15 +191,15 @@ object SettingsMenu {
     fun followsThisTv(s: Settings): Boolean = s.entityId == EntityId.THIS_TV && s.tvSpeaker
 
     /**
-     * Whether a step of [e] ([direction] and [wrap] as in [step]) opens the setup: always on Set up
-     * on phone and the connections, on what needs setting up first, and on leaving this TV while no
-     * other speaker was ever followed, by Speaker or by turning playing here off.
+     * Whether OK on [e] opens the setup: always on Set up on phone and the connections, on what
+     * needs setting up first, and on leaving this TV while no other speaker was ever followed, by
+     * Speaker or by turning playing here off. Left and right never open it.
      */
-    fun opensSetup(e: MenuEntry, s: Settings, direction: Int, wrap: Boolean): Boolean {
+    fun opensSetup(e: MenuEntry, s: Settings): Boolean {
         if (e == MenuEntry.PHONE_SETUP || e == MenuEntry.CONNECTION || e == MenuEntry.MUSIC_ASSISTANT || needsSetup(e, s)) return true
         val leavesThisTv = when (e) {
             MenuEntry.SPEAKER -> true
-            MenuEntry.PLAY_HERE -> PLAY_HERE_ORDER.step(s.playHere, direction, wrap) == PlayHere.OFF
+            MenuEntry.PLAY_HERE -> PLAY_HERE_ORDER.step(s.playHere, +1, wrap = true) == PlayHere.OFF
             else -> false
         }
         return leavesThisTv && followsThisTv(s) && s.otherSpeaker == null

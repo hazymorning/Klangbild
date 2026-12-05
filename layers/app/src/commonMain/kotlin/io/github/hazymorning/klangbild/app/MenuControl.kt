@@ -110,9 +110,10 @@ internal class MenuControl(private val host: ControllerHost, private val sleep: 
 
     /**
      * OK or right on a group opens it, on its first line. On a setting, changes it: left (-1) or
-     * right (+1) along its scale; OK goes round ([wrap]). Set up on phone, the connection lines and the lines that
-     * need something set up first, open the setup code. A held key ([repeat]) runs along a scale,
-     * but never opens a group, nor goes on into the group it has just opened.
+     * right (+1) along its scale; OK goes round ([wrap]). OK on Set up on phone, the connection
+     * lines and the lines that need something set up first opens the setup code. A held key
+     * ([repeat]) runs along a scale, but never opens a group, nor goes on into the group it has
+     * just opened.
      */
     fun change(direction: Int, wrap: Boolean, repeat: Boolean = false) {
         // Read together: the menu may close by itself at any moment (expire).
@@ -148,7 +149,7 @@ internal class MenuControl(private val host: ControllerHost, private val sleep: 
         when {
             // Set up on phone, the connections, what needs them or lights or values first, and
             // another speaker than this TV are set up on the phone.
-            SettingsMenu.opensSetup(entry, s, direction, wrap) -> {
+            wrap && SettingsMenu.opensSetup(entry, s) -> {
                 synchronized(host.lock) {
                     cursor = null
                     section = null

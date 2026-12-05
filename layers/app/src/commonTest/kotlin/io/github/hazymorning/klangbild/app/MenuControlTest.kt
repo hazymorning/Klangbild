@@ -171,12 +171,16 @@ class MenuControlTest {
     }
 
     @Test
-    fun `a setting that needs something set up first opens the setup`() {
+    fun `OK on a setting that needs something set up first opens the setup, left and right do nothing`() {
         menu.open()
         menu.move(+1)
         menu.change(+1, wrap = true)
         repeat(20) { menu.move(+1) }
-        // Lyrics without Music Assistant.
+        // Artist info without Music Assistant.
+        menu.change(-1, wrap = false)
+        menu.change(+1, wrap = false)
+        assertThat(setup).isEqualTo(0)
+        assertThat(menu.isOpen).isTrue()
         menu.change(+1, wrap = true)
         assertThat(setup).isEqualTo(1)
         assertThat(menu.isOpen).isFalse()
