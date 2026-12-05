@@ -63,16 +63,15 @@ By kind:
   the download button. Run both again when the look changes. The download button links to
   `releases/latest/download/klangbild.apk`, so every release's APK must be named `klangbild.apk`.
 - **Release notes** go in `docs/releases/<tag>.md`, under `### New`, `### Better`, `### Gone` and
-  `### Bug fixes` as needed. Each point tells in plain sentences what changed, so that someone who
-  has never seen the feature understands it. A point under New starts its first sentence with the
+  `### Bug fixes` as needed. They're for people who use the app, so each point says in one short
+  sentence what they'll notice, without details of the design or of how it works, and small
+  changes of one kind share a point, like "The setup screen got a few design improvements." Write
+  more only where a point would be unclear without it. A point under New starts with the
   feature's name in bold, like "**Artist info** shows a few sentences about the artist next to
-  the cover.", and says whether it has to be set up or turned on and how, so it never reads as
-  what every TV now does. Describe what happens rather than where the setting is, and don't reuse
-  the menu's explanations, which assume the reader is already looking at the setting. Use
-  everyday words without addressing the reader, leave out technical details and precise-sounding
-  claims like "to a fraction of a second", and include only what's known to work. Stay modest by
-  saying what's different now rather than promising a result, and never call a problem fixed for
-  good.
+  the cover.", and says if it has to be set up or turned on. Use everyday words without
+  addressing the reader, include only what's known to work, and say what's different without
+  promising a result or calling a problem fixed for good. `ci/check-release-notes.py` checks
+  their form, the length of each point and words that don't belong.
 - **Commits and pull requests:** commit subjects under 60 characters, PR descriptions under 300
   characters, both in plain sentences about what changed and why.
 - **Issues** are for bugs and use the form in `.github/ISSUE_TEMPLATE/bug_report.yml`. Ideas and
@@ -105,6 +104,7 @@ export LC_ALL=C.UTF-8                                          # test names and 
 python3 ci/compare-pictures.py before/ layers/ui/build/screenshots/ changes/   # compares with a copy made before the change, changed pictures go to changes/
 ./gradlew :androidApp:lintRelease                              # lint over the app and every layer
 ./gradlew :androidApp:assembleRelease                          # minified APK, signed with the debug key
+python3 ci/check-release-notes.py docs/releases/v2026.12.0.md  # the form, length and wording of a release's notes
 python3 tools/make_launcher_assets.py                          # banner, icons and the setup screens' logo from tools/logo.svg
 python3 tools/make_readme_pictures.py                          # the README's mockups, icon and download button
 ./gradlew :speaker:testAndroidHostTest --tests '*EndToEndTest*' -Pklangbild.sendspin=$PWD/venv/bin/python   # first: python3 -m venv venv && venv/bin/pip install 'aiosendspin[server]==10.2.0'
@@ -214,9 +214,9 @@ From the bottom up:
   job, since the draft's own run built and tested it. Git in a cloud session can't push tags, so
   start manual runs with the GitHub tools.
 - The owner publishes drafts. Publish a release or push a version tag only when the owner
-  explicitly tells you to. Getting a release ready means writing `docs/releases/<tag>.md`,
-  checking it and the README for em dashes and emoji, and, when asked, making a draft with a
-  manual run.
+  explicitly tells you to. Getting a release ready means writing `docs/releases/<tag>.md` until
+  `ci/check-release-notes.py` passes, checking the README for em dashes and emoji, and, when
+  asked, making a draft with a manual run.
 - If Check for updates is on in the menu (it's off by default), the app asks GitHub for the
   newest release (no beta or draft) when it starts, at most once a day (`Updates`). OK on Update
   asks right away, or shows the new version's release notes point by point (`ReleaseNotes`), and
