@@ -29,7 +29,7 @@ OUT = os.path.join(ROOT, "docs", "screenshots")
 FONTS = os.path.join(ROOT, "layers", "ui", "src", "androidMain", "res", "font")
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from make_launcher_assets import GRADIENT, HEIGHT, ICON_LOGO, LOGO, shapes  # noqa: E402  (the logo as the TV shows it)
+from make_launcher_assets import GRADIENT, ICON_LOGO, LOGO, NS  # noqa: E402  (the logo as the TV shows it)
 
 
 # Color ---------------------------------------------------------------------------------------
@@ -859,12 +859,18 @@ def day_and_night():
 
 # The icon and the download button ------------------------------------------------------------
 
-def tile(name, w, h, radius, title, at, parts):
-    """Writes an SVG [w] × [h] px: [parts] (as shapes gives them) moved by the transform [at], on
-    the launcher icon's gradient in a box with corners of [radius] px."""
-    top, bottom = GRADIENT
-    paths = "".join(f'\n<path fill="{fill}"' + (f' fill-opacity="{opacity:g}"' if opacity < 1 else "") + f' d="{d}"/>'
-                    for fill, opacity, d, _ in parts)
+def drawing(svg):
+    """The paths of [svg] as SVG markup, and its viewBox's width and height."""
+    root = ET.parse(svg).getroot()
+    _, _, w, h = (float(v) for v in root.get("viewBox").split())
+    paths = "".join("\n<path" + "".join(f' {k}="{v}"' for k, v in p.attrib.items()) + "/>" for p in root.iter(NS + "path"))
+    return paths, w, h
+
+
+def tile(name, w, h, radius, gradient, title, at, paths):
+    """Writes an SVG [w] × [h] px: [paths] moved by the transform [at], on [gradient] (from top to
+    bottom) in a box with corners of [radius] px."""
+    top, bottom = gradient
     path = os.path.join(OUT, name)
     with open(path, "w") as f:
         f.write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}">\n'
@@ -879,19 +885,23 @@ def tile(name, w, h, radius, title, at, parts):
 def icon(size=128):
     """The launcher icon as the README shows it, [size] px: the part the system shows (72 dp),
     with the corners of a launcher's rounded square."""
-    k = ICON_LOGO * size / 72 / 100
-    at = f"translate({(size - 100 * k) / 2:.6g} {(size - HEIGHT * k) / 2:.6g}) scale({k:.6g})"
-    tile("icon.svg", size, size, round(size * 0.18), "Klangbild", at, shapes(LOGO))
+    paths, w, h = drawing(LOGO)
+    k = ICON_LOGO * size / 72 / w
+    at = f"translate({(size - w * k) / 2:.6g} {(size - h * k) / 2:.6g}) scale({k:.6g})"
+    tile("icon.svg", size, size, round(size * 0.18), GRADIENT, "Klangbild", at, paths)
+
+
+# The icon's gradient without its warmth, which beside white words looks brown.
+BUTTON_GRADIENT = ("#303030", "#1B1B1B")
 
 
 def download_button(height=56, pad=26, radius=13):
-    """The download button: the words from tools/download.svg, set in Jost with their caps in the
-    middle of their line, on the icon's gradient with [pad] px at both ends."""
-    words = os.path.join(ROOT, "tools", "download.svg")
-    _, _, w, line = (float(v) for v in ET.parse(words).getroot().get("viewBox").split())
+    """The download button: tools/download.svg (an arrow down to a line and the words in Jost,
+    their caps in the middle of their line) with [pad] px at both ends."""
+    paths, w, line = drawing(os.path.join(ROOT, "tools", "download.svg"))
     width = round(w + 2 * pad)
     at = f"translate({(width - w) / 2:.6g} {(height - line) / 2:.6g})"
-    tile("download.svg", width, height, radius, "Download for Android TV", at, shapes(words))
+    tile("download.svg", width, height, radius, BUTTON_GRADIENT, "Download for Android TV", at, paths)
 
 
 if __name__ == "__main__":
