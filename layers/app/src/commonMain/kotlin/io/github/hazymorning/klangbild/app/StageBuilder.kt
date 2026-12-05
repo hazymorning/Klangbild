@@ -75,7 +75,7 @@ internal class StageBuilder(
      * It shows when chosen ([s]) and while there is another cover beside the song's: one album, a
      * station, a book or an episode on its own has nothing to flow, and the single cover shows
      * instead, as the list shows only with something to come. Cover Flow needs scenes of its own:
-     * what showed before stays on screen until the other view's first scene is made, so a switch
+     * what showed before stays on screen until the other view's scenes are made, so a switch
      * never waits in the dark, and the song on stage ([onStage]) keeps its scene for a way
      * straight back.
      */
@@ -172,12 +172,12 @@ internal class StageBuilder(
 
     /**
      * Cover Flow: [ui] with the strip [s] around [stage]'s track. Every card's scene is made (the
-     * middle one first, then what comes, then what was), and the strip is shown once the middle
-     * one is ready; cards still on their way join it as they come. The next song is made ahead
-     * too, though it may share the middle card (the album's next track), so it is there when it
-     * starts. A card whose scene is being lit again keeps the one it has meanwhile. When the wall
-     * changes (light to dark), the whole strip changes at once, as soon as every card it shows
-     * is ready.
+     * middle one first, then what comes, then what was). Cover Flow comes as a whole, once every
+     * card is ready, and what showed before stays meanwhile; after that, cards still on their way
+     * join it as they come. The next song is made ahead too, though it may share the middle card
+     * (the album's next track), so it is there when it starts. A card whose scene is being lit
+     * again keeps the one it has meanwhile. When the wall changes (light to dark), the whole strip
+     * changes at once, as soon as every card it shows is ready.
      */
     private fun showFlow(ui: UiState, stage: Screen.Stage, s: Strip, look: Look, lyrics: Lyrics?, bio: ArtistBio?): UiState {
         scenes.retain(s.cards.map { it.track.sceneKey }.toSet() + setOfNotNull(stage.next?.sceneKey))
@@ -187,7 +187,12 @@ internal class StageBuilder(
         val middle = scenes.ready(s.middle.track, look) ?: return ui
         val shown = ui.flow?.cards.orEmpty().associateBy { it.id }
         val newWall = shown.values.any { it.scene.appearance != look.appearance }
-        if (newWall && s.cards.any { it.id in shown && scenes.ready(it.track, look) == null && scenes.pending(it.track) }) return ui
+        val together = when {
+            ui.flow == null -> s.cards
+            newWall -> s.cards.filter { it.id in shown }
+            else -> emptyList()
+        }
+        if (together.any { scenes.ready(it.track, look) == null && scenes.pending(it.track) }) return ui
         val entries = s.cards.mapNotNull { c ->
             val scene = scenes.ready(c.track, look) ?: shown[c.id]?.scene?.takeIf { !newWall && it.layout == middle.layout }
             scene?.let { FlowEntry(c.id, c.track, it) }
