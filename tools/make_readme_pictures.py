@@ -38,7 +38,7 @@ COLUMN = 838
 THIRD = 252
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from make_launcher_assets import ICON_LOGO, LOGO, NS  # noqa: E402  (the logo as the TV shows it)
+from make_launcher_assets import BASELINE, ICON_LOGO, LOGO, NS  # noqa: E402  (the logo as the TV shows it)
 
 
 # Color ---------------------------------------------------------------------------------------
@@ -913,9 +913,9 @@ def tile(name, w, h, radius, gradient, title, at, paths):
 def icon(size=128):
     """The launcher icon as the README shows it, [size] px: the part the system shows (72 dp),
     with the corners of every picture in the README, on [GRADIENT]."""
-    paths, w, h = drawing(LOGO)
+    paths, w, _ = drawing(LOGO)
     k = ICON_LOGO * size / 72 / w
-    at = f"translate({(size - w * k) / 2:.6g} {(size - h * k) / 2:.6g}) scale({k:.6g})"
+    at = f"translate({(size - w * k) / 2:.6g} {(size - BASELINE * k) / 2:.6g}) scale({k:.6g})"
     tile("icon.svg", size, size, CORNER, GRADIENT, "Klangbild", at, paths)
 
 
