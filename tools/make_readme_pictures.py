@@ -29,7 +29,7 @@ OUT = os.path.join(ROOT, "docs", "screenshots")
 FONTS = os.path.join(ROOT, "layers", "ui", "src", "androidMain", "res", "font")
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from make_launcher_assets import GRADIENT, ICON_LOGO, LOGO, NS  # noqa: E402  (the logo as the TV shows it)
+from make_launcher_assets import ICON_LOGO, LOGO, NS  # noqa: E402  (the logo as the TV shows it)
 
 
 # Color ---------------------------------------------------------------------------------------
@@ -859,6 +859,10 @@ def day_and_night():
 
 # The icon and the download button ------------------------------------------------------------
 
+# The launcher icon's gradient without its warmth, which looks brown on GitHub's cool page.
+GRADIENT = ("#303030", "#1B1B1B")
+
+
 def drawing(svg):
     """The paths of [svg] as SVG markup, and its viewBox's width and height."""
     root = ET.parse(svg).getroot()
@@ -884,15 +888,11 @@ def tile(name, w, h, radius, gradient, title, at, paths):
 
 def icon(size=128):
     """The launcher icon as the README shows it, [size] px: the part the system shows (72 dp),
-    with the corners of a launcher's rounded square."""
+    with the corners of a launcher's rounded square, on [GRADIENT]."""
     paths, w, h = drawing(LOGO)
     k = ICON_LOGO * size / 72 / w
     at = f"translate({(size - w * k) / 2:.6g} {(size - h * k) / 2:.6g}) scale({k:.6g})"
     tile("icon.svg", size, size, round(size * 0.18), GRADIENT, "Klangbild", at, paths)
-
-
-# The icon's gradient without its warmth, which beside white words looks brown.
-BUTTON_GRADIENT = ("#303030", "#1B1B1B")
 
 
 def download_button(height=56, pad=26, radius=13):
@@ -901,7 +901,7 @@ def download_button(height=56, pad=26, radius=13):
     paths, w, line = drawing(os.path.join(ROOT, "tools", "download.svg"))
     width = round(w + 2 * pad)
     at = f"translate({(width - w) / 2:.6g} {(height - line) / 2:.6g})"
-    tile("download.svg", width, height, radius, BUTTON_GRADIENT, "Download for Android TV", at, paths)
+    tile("download.svg", width, height, radius, GRADIENT, "Download for Android TV", at, paths)
 
 
 if __name__ == "__main__":

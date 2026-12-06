@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
 <title>Klangbild</title>
-<defs><linearGradient id="g" x2="0" y2="1"><stop offset="0" stop-color="#32302E"/><stop offset="1" stop-color="#1C1A19"/></linearGradient></defs>
+<defs><linearGradient id="g" x2="0" y2="1"><stop offset="0" stop-color="#303030"/><stop offset="1" stop-color="#1B1B1B"/></linearGradient></defs>
 <rect width="128" height="128" rx="23" fill="url(#g)"/>
 <g transform="translate(26.6667 27.0176) scale(0.746667)">
 <path fill="#D8CCB9" d="M0 11C0 4.92 4.92 0 11 0L53 0L53 40.2C47.4 36.8 39.4 36.8 33.4 40.6C27.4 44.4 25.8 50.8 28.6 55.6C29.5 57.1 28.8 59.2 26.4 59.2L11 59.2C4.92 59.2 0 54.28 0 48.2L0 11Z"/>
