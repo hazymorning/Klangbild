@@ -9,8 +9,8 @@ Klangbild is an Android TV app that shows what's playing, and it's mostly there 
 
 <picture>
   <source media="(prefers-reduced-motion: no-preference)" srcset="docs/screenshots/film.avif" type="image/avif">
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/mockup-now-playing.jpg">
-  <img src="docs/screenshots/mockup-now-playing-light.jpg" alt="The album cover on a TV next to the song that's playing">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/mockup-now-playing.webp">
+  <img src="docs/screenshots/mockup-now-playing-light.webp" alt="The album cover on a TV next to the song that's playing">
 </picture>
 
 It works with any speaker that's set up in Home Assistant, but it's mostly meant to be used with Music Assistant, since that lets it also show the [queue](#queue), lyrics, a few sentences about the artist and audiobook chapters. It can show what's playing in a few different ways, the music itself still gets picked in whatever app is already in use.
@@ -63,15 +63,15 @@ The first time you open Klangbild, it shows a QR code. Scan it with your phone, 
 <table>
   <tr>
     <td width="33%" valign="top">
-      <img src="docs/screenshots/mockup-queue-off.jpg" alt="The normal view: one large album cover on its own colors, on a TV in a room lit by a lamp and candles"><br>
+      <img src="docs/screenshots/mockup-queue-off.webp" alt="The normal view: one large album cover on its own colors, on a TV in a room lit by a lamp and candles"><br>
       <b>Normal</b>
     </td>
     <td width="33%" valign="top">
-      <img src="docs/screenshots/mockup-queue-list.jpg" alt="The queue as a list: the next songs with their small covers beside the album cover, on a TV in a room lit by a lamp and candles"><br>
+      <img src="docs/screenshots/mockup-queue-list.webp" alt="The queue as a list: the next songs with their small covers beside the album cover, on a TV in a room lit by a lamp and candles"><br>
       <b>Normal with the queue</b>
     </td>
     <td width="33%" valign="top">
-      <img src="docs/screenshots/mockup-cover-flow.jpg" alt="Cover Flow: the covers side by side, on a TV in a room lit by a lamp and candles"><br>
+      <img src="docs/screenshots/mockup-cover-flow.webp" alt="Cover Flow: the covers side by side, on a TV in a room lit by a lamp and candles"><br>
       <b>Cover Flow</b>
     </td>
   </tr>

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Sets the README's screens in a room and saves its pictures, and draws its icon and download
-button.
+"""Sets the README's screens in a room and saves its pictures, rounds the corners of its video,
+and draws its icon and download button.
 
-Usage: python3 tools/make_readme_pictures.py [names]   (needs Pillow and numpy; names such as
-icon make only those pictures)
+Usage: python3 tools/make_readme_pictures.py [names]   (needs Pillow, numpy and, for the video,
+ffmpeg with libaom; names such as icon make only those pictures)
 
 Render the screens first:
     ./gradlew :ui:testAndroidHostTest --tests '*ReadmeShotsTest*' -Pklangbild.pictures -Proborazzi.test.record=true
@@ -17,7 +17,10 @@ the app sends it. The screen is the app's own render, set behind glass in a thin
 import json
 import math
 import os
+import shutil
+import subprocess
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 
 import numpy as np
@@ -27,6 +30,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RENDERS = os.path.join(ROOT, "layers", "ui", "build", "screenshots", "readme")
 OUT = os.path.join(ROOT, "docs", "screenshots")
 FONTS = os.path.join(ROOT, "layers", "ui", "src", "androidMain", "res", "font")
+
+# How round the corners of every picture and the video look on GitHub, in CSS px. GitHub shows the
+# README 830 px wide on a computer, and a picture in a third of the table 249 px wide.
+CORNER = 22
+COLUMN = 830
+THIRD = 249
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_launcher_assets import ICON_LOGO, LOGO, NS  # noqa: E402  (the logo as the TV shows it)
@@ -173,15 +182,23 @@ def paste(canvas, mask, x, y, color, alpha=1.0):
     region[:] = region * (1 - a) + np.asarray(color, dtype=np.float64) * a
 
 
-def save(img, name, quality=92):
+def corners(h, w, shown):
+    """Coverage (0..1) of a picture [w] px wide with its corners rounded as GitHub shows it [shown]
+    CSS px wide."""
+    return rounded_box(h, w, (0, 0, w, h), CORNER * w / shown)
+
+
+def save(img, name, shown=COLUMN):
+    """Saves [img] as a WebP picture with rounded corners, for showing [shown] CSS px wide."""
     os.makedirs(OUT, exist_ok=True)
     rng = np.random.default_rng(11)
     # Fine grain, as in a photograph, which also keeps the soft gradients from banding.
     grain = blur(rng.standard_normal(img.shape[:2]), 0.6)
     grain = grain / grain.std() * 1.3
     out = np.clip(img + grain[..., None], 0, 255).astype(np.uint8)
+    alpha = np.round(corners(*out.shape[:2], shown) * 255).astype(np.uint8)
     path = os.path.join(OUT, name)
-    Image.fromarray(out).save(path, quality=quality, optimize=True, progressive=True, subsampling=0)
+    Image.fromarray(np.dstack([out, alpha])).save(path, quality=96, method=6)
     print(path, os.path.getsize(path) // 1024, "KB")
 
 
@@ -288,7 +305,7 @@ def now_playing():
     tv = Tv(W / 2, H / 2, 1480, 9)
     img, light = dark_room(W, H, tv, light_colors("now-playing"), 1.15)
     tv_frame(img, tv, os.path.join(RENDERS, "now-playing.png"), light * 0.16)
-    save(img, "mockup-now-playing.jpg")
+    save(img, "mockup-now-playing.webp")
 
 
 def now_playing_light():
@@ -298,7 +315,7 @@ def now_playing_light():
     tv = Tv(W / 2, H / 2, 1480, 9)
     img, rim = daylight_room(W, H, tv)
     tv_frame(img, tv, os.path.join(RENDERS, "now-playing-light.png"), rim, sheen=0.03, window=0.10)
-    save(img, "mockup-now-playing-light.jpg")
+    save(img, "mockup-now-playing-light.webp")
 
 
 def smooth(e0, e1, v):
@@ -816,7 +833,7 @@ def queue_ways():
     for screen, name in (("queue-off", "mockup-queue-off"), ("queue-list", "mockup-queue-list"), ("cover-flow", "mockup-cover-flow")):
         img = photo.copy()
         tv_frame(img, tv, os.path.join(RENDERS, screen + ".png"), light * 0.6)
-        save(img, name + ".jpg")
+        save(img, name + ".webp", THIRD)
 
 
 def daylight_room(W, H, tv, seed=21):
@@ -842,6 +859,26 @@ def daylight_room(W, H, tv, seed=21):
     lin = paint * (1 + mottle)[..., None] * light
     rim = (0.25 + 0.75 * np.clip(1.2 - x / W - 0.5 * y / H, 0, 1))[..., None] * np.ones(3) * 0.8
     return to_srgb(tonemap(lin * 1.25)), rim
+
+
+def film():
+    """Rounds the corners of the README's video, docs/screenshots/film.avif, which ffmpeg makes from
+    the promo video (the command is in AGENTS.md). Its frames stay as they are, and an alpha track
+    with the rounded corners joins them."""
+    path = os.path.join(OUT, "film.avif")
+    probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                            "stream=width,height,pix_fmt,r_frame_rate,nb_frames", "-of", "csv=p=0", path],
+                           check=True, capture_output=True, text=True).stdout.split(",")
+    w, h, pix_fmt, rate, frames = int(probe[0]), int(probe[1]), probe[2], probe[3], probe[4].strip()
+    with tempfile.TemporaryDirectory() as tmp:
+        mask, out = os.path.join(tmp, "mask.png"), os.path.join(tmp, "film.avif")
+        Image.fromarray(np.round(corners(h, w, COLUMN) * 255).astype(np.uint8)).save(mask)
+        subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-loop", "1", "-framerate", rate, "-i", mask,
+                        "-map", "0:v:0", "-map", "1:v:0", "-c:v:0", "copy", "-c:v:1", "libaom-av1",
+                        "-pix_fmt:v:1", "gray10le" if "10" in pix_fmt else "gray", "-crf:v:1", "0",
+                        "-cpu-used:v:1", "8", "-frames:v:1", frames, "-shortest", "-f", "avif", out], check=True)
+        shutil.move(out, path)
+    print(path, os.path.getsize(path) // 1024, "KB")
 
 
 # The icon and the download button ------------------------------------------------------------
@@ -875,11 +912,11 @@ def tile(name, w, h, radius, gradient, title, at, paths):
 
 def icon(size=128):
     """The launcher icon as the README shows it, [size] px: the part the system shows (72 dp),
-    with the corners of a launcher's rounded square, on [GRADIENT]."""
+    with the corners of every picture in the README, on [GRADIENT]."""
     paths, w, h = drawing(LOGO)
     k = ICON_LOGO * size / 72 / w
     at = f"translate({(size - w * k) / 2:.6g} {(size - h * k) / 2:.6g}) scale({k:.6g})"
-    tile("icon.svg", size, size, round(size * 0.18), GRADIENT, "Klangbild", at, paths)
+    tile("icon.svg", size, size, CORNER, GRADIENT, "Klangbild", at, paths)
 
 
 def download_button(height=56, pad=20, radius=13):
@@ -894,7 +931,7 @@ def download_button(height=56, pad=20, radius=13):
 
 if __name__ == "__main__":
     # Pictures named on the command line (like icon) are made alone; without names, all of them.
-    steps = [now_playing, now_playing_light, queue_ways, icon, download_button]
+    steps = [now_playing, now_playing_light, queue_ways, film, icon, download_button]
     names = sys.argv[1:] or [step.__name__ for step in steps]
     for step in steps:
         if step.__name__ in names:
