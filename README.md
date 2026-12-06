@@ -1,7 +1,7 @@
 <p>
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/logo.svg">
-  <img src="docs/screenshots/logo-light.svg" width="202" alt="Klangbild">
+  <img src="docs/screenshots/logo-light.svg" width="230" alt="Klangbild">
 </picture>
 </p>
 
