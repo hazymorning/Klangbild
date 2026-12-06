@@ -920,7 +920,7 @@ def icon(size=128):
 
 
 def download_button(height=56, pad=20, radius=13):
-    """The download button: tools/download.svg (an arrow down to a line and the words in Jost,
+    """The download button: tools/download.svg (an arrow down to a line and the words in DM Sans,
     their caps in the middle of their line) with [pad] px at both ends, about the space above and
     below them."""
     paths, w, line = drawing(os.path.join(ROOT, "tools", "download.svg"))
