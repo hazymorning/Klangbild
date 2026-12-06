@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Sets the README's screens in a room and saves its pictures, rounds the corners of its video,
-and draws its icon and download button.
+and draws its logo and download button.
 
 Usage: python3 tools/make_readme_pictures.py [names]   (needs Pillow, numpy and, for the video,
-ffmpeg with libaom; names such as icon make only those pictures)
+ffmpeg with libaom; names such as logo make only those pictures)
 
 Render the screens first:
     ./gradlew :ui:testAndroidHostTest --tests '*ReadmeShotsTest*' -Pklangbild.pictures -Proborazzi.test.record=true
@@ -38,7 +38,8 @@ COLUMN = 838
 THIRD = 252
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from make_launcher_assets import BASELINE, ICON_LOGO, LOGO, NS  # noqa: E402  (the logo as the TV shows it)
+from make_launcher_assets import (  # noqa: E402  (the logo as the TV shows it)
+    BASELINE, BEIGE, INK, LEFT, MARK_HEIGHT, NAME, NS, QUIET_OPACITY, RIGHT, WHITE, bounds, subpaths)
 
 
 # Color ---------------------------------------------------------------------------------------
@@ -881,7 +882,7 @@ def film():
     print(path, os.path.getsize(path) // 1024, "KB")
 
 
-# The icon and the download button ------------------------------------------------------------
+# The logo and the download button ------------------------------------------------------------
 
 # The launcher icon's gradient without its warmth, which looks brown on GitHub's cool page.
 GRADIENT = ("#303030", "#1B1B1B")
@@ -910,13 +911,28 @@ def tile(name, w, h, radius, gradient, title, at, paths):
     print(path, f"{w}x{h}")
 
 
-def icon(size=128):
-    """The launcher icon as the README shows it, [size] px: the part the system shows (72 dp),
-    with the corners of every picture in the README, on [GRADIENT]."""
-    paths, w, _ = drawing(LOGO)
-    k = ICON_LOGO * size / 72 / w
-    at = f"translate({(size - w * k) / 2:.6g} {(size - BASELINE * k) / 2:.6g}) scale({k:.6g})"
-    tile("icon.svg", size, size, CORNER, GRADIENT, "Klangbild", at, paths)
+def logo(mark=30):
+    """The logo as the README's title, without a background: logo.svg for a dark page and
+    logo-light.svg for a light one. The mark is [mark] px tall. The name's K is centered on it and
+    its tallest letters are as high as the mark, so only the g reaches below. The space between the
+    mark and the name is three times the space between the mark's halves."""
+    name, cap = bounds(subpaths(NAME)), bounds(subpaths(NAME)[:1])[1]
+    k = MARK_HEIGHT / (cap + BASELINE - 2 * name[1])
+    lead_half, quiet_half = bounds(subpaths(LEFT)), bounds(subpaths(RIGHT))
+    x = quiet_half[2] + 3 * (quiet_half[0] - lead_half[2])
+    # In whole pixels, since a browser rounds an SVG's own size and would squash the drawing a little.
+    px = mark / MARK_HEIGHT
+    w, h = math.ceil((x + name[2] * k) * px), math.ceil((name[3] - name[1]) * k * px)
+    for file, lead, quiet in (("logo.svg", BEIGE, WHITE), ("logo-light.svg", INK, INK)):
+        path = os.path.join(OUT, file)
+        with open(path, "w") as f:
+            f.write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w / px:.6g} {h / px:.6g}" width="{w}" height="{h}">\n'
+                    f"<title>Klangbild</title>\n"
+                    f'<path fill="{lead}" d="{LEFT}"/>\n'
+                    f'<path fill="{quiet}" fill-opacity="{QUIET_OPACITY}" d="{RIGHT}"/>\n'
+                    f'<path fill="{lead}" transform="translate({x:.6g} {-name[1] * k:.6g}) scale({k:.6g})" d="{NAME}"/>\n'
+                    f"</svg>\n")
+        print(path, f"{w}x{h}")
 
 
 def download_button(height=56, pad=20, radius=13):
@@ -930,8 +946,8 @@ def download_button(height=56, pad=20, radius=13):
 
 
 if __name__ == "__main__":
-    # Pictures named on the command line (like icon) are made alone; without names, all of them.
-    steps = [now_playing, now_playing_light, queue_ways, film, icon, download_button]
+    # Pictures named on the command line (like logo) are made alone; without names, all of them.
+    steps = [now_playing, now_playing_light, queue_ways, film, logo, download_button]
     names = sys.argv[1:] or [step.__name__ for step in steps]
     for step in steps:
         if step.__name__ in names:

@@ -157,7 +157,7 @@ def paint(img, polygons, color, opacity=1.0):
 
 # The logo ------------------------------------------------------------------------------------
 
-def _bounds(polygons):
+def bounds(polygons):
     p = np.concatenate([np.asarray(poly) for poly in polygons])
     return p[:, 0].min(), p[:, 1].min(), p[:, 0].max(), p[:, 1].max()
 
@@ -177,10 +177,10 @@ _LOGO = shapes(LOGO)  # the mark's left half, its right half and the name, 100 u
 LEAD_ON_DARK, QUIET_ON_DARK = argb(BEIGE), argb(WHITE, QUIET_OPACITY)
 LEAD_ON_LIGHT, QUIET_ON_LIGHT = argb(INK), argb(INK, QUIET_OPACITY)
 HEIGHT = float(ET.parse(LOGO).getroot().get("viewBox").split()[3])
-MARK_HEIGHT = _bounds(subpaths(LEFT) + subpaths(RIGHT))[3]
+MARK_HEIGHT = bounds(subpaths(LEFT) + subpaths(RIGHT))[3]
 # Where the name stands: the bottom of its K. The g's tail hangs below, so wherever the logo stands
 # on its own, it's centered from the mark's top to here.
-BASELINE = _bounds(subpaths(NAME)[:1])[3]
+BASELINE = bounds(subpaths(NAME)[:1])[3]
 
 ICON_LOGO = 42  # the logo's width in the launcher icon (dp)
 

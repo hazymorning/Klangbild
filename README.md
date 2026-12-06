@@ -1,4 +1,9 @@
-<img src="docs/screenshots/icon.svg" width="128" alt="Klangbild">
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/logo.svg">
+  <img src="docs/screenshots/logo-light.svg" width="202" alt="Klangbild">
+</picture>
+</p>
 
 Klangbild is an Android TV app that shows what's playing, and it's mostly there to look nice. The idea is to have it running in the background, where it just adds a bit to the mood.
 
