@@ -59,7 +59,7 @@ The first time you open Klangbild, it shows a QR code. Scan it with your phone, 
 </details>
 
 <details>
-<summary><a name="queue"></a><b>Views and the queue</b></summary>
+<summary><a name="queue"></a><b>Views & queue</b></summary>
 <br>
 
 <table>
@@ -121,7 +121,7 @@ The action is named after your TV, so look for it under the TV's own name.
 </details>
 
 <details>
-<summary><b>Music on the TV itself</b></summary>
+<summary><b>TV as speaker</b></summary>
 <br>
 
 With Music Assistant 2.10.7 or later, the TV can become one of its speakers and play in time with the others over Sendspin. Once "Play here" is on, under System in the settings or with the box on the setup page, it shows up in Music Assistant under its own name while Klangbild is open. Set to "Always", it keeps playing even while Klangbild is closed.
