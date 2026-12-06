@@ -34,7 +34,7 @@ It works with any speaker that's set up in Home Assistant, but it's mostly meant
 <summary><a name="setup"></a><b>Setting it up</b></summary>
 <br>
 
-You need Home Assistant and a TV or box with Android TV 9 or later. Klangbild isn't on Google Play, so you'll need to install the APK from the [latest release](https://github.com/hazymorning/Klangbild/releases/latest) yourself.
+You need Home Assistant and a TV or box with Android TV 9 or later. Klangbild isn't on Google Play, so you'll need to install its APK file from the [latest release](https://github.com/hazymorning/Klangbild/releases/latest) yourself. The easiest way to get the file onto the TV is an app that sends files from your phone to the TV, or a downloader app on the TV itself.
 
 The first time you open Klangbild, it shows a QR code. Scan it with your phone, sign in to Home Assistant and choose the speaker your music plays on. Everything happens on the phone, because no one likes typing on a remote. On the same page you can add Music Assistant, speakers in other rooms, presence sensors, the lights behind your TV and a few buttons of your own for the quick settings, but all of that can wait. To change anything later, choose Set up on phone under System in the TV's settings.
 
