@@ -5,7 +5,7 @@ screens.
 Usage: python3 tools/make_launcher_assets.py   (needs Pillow and numpy)
 
 The logo is tools/logo.svg: the mark, a picture in two halves whose gap is a note's stem, with the
-note's head and flag cut into them, above the name in Jost Bold. Its left half and the name have
+note's head and flag cut into them, above the name in Jost Medium. Its left half and the name have
 the beige the setup card's paper shows on screen, its right half the setup code's white at 32%
 opacity. On a light background the card's ink takes the place of both. Everything is drawn from
 the paths at the size it's shown, never scaled from a bitmap. On the TV's home screen the logo
