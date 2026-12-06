@@ -178,6 +178,9 @@ LEAD_ON_DARK, QUIET_ON_DARK = argb(BEIGE), argb(WHITE, QUIET_OPACITY)
 LEAD_ON_LIGHT, QUIET_ON_LIGHT = argb(INK), argb(INK, QUIET_OPACITY)
 HEIGHT = float(ET.parse(LOGO).getroot().get("viewBox").split()[3])
 MARK_HEIGHT = _bounds(subpaths(LEFT) + subpaths(RIGHT))[3]
+# Where the name stands: the bottom of its K. The g's tail hangs below, so wherever the logo stands
+# on its own, it's centered from the mark's top to here.
+BASELINE = _bounds(subpaths(NAME)[:1])[3]
 
 ICON_LOGO = 42  # the logo's width in the launcher icon (dp)
 
@@ -186,7 +189,7 @@ def banner(path, w=320, h=180, logo=104):
     """The logo on the gradient, [logo] px wide, in the banner's middle. Its left and top edges
     fall on whole pixels. A fixed noise of less than a step keeps the gradient from banding."""
     k = logo / 100
-    dx, dy = (w - logo) // 2, round((h - HEIGHT * k) / 2)
+    dx, dy = (w - logo) // 2, round((h - BASELINE * k) / 2)
     top, bottom = (np.asarray(rgb(c), dtype=np.float64) for c in GRADIENT)
     v = ((np.arange(h) + 0.5) / h)[:, None, None]
     img = top * (1 - v) + bottom * v + np.zeros((1, w, 1))
@@ -203,7 +206,7 @@ def _number(v):
 
 def vector(path, comment, side, width, height, parts):
     """[parts] of the logo (a color as #AARRGGBB and path data each) as a vector drawable of
-    [side] dp, [width] dp wide and [height] units high in its middle."""
+    [side] dp, [width] dp wide, with its top [height] units in the middle."""
     k = width / 100
 
     def element(color, d):
@@ -298,7 +301,7 @@ if __name__ == "__main__":
     # every shape keeps a circle of 66. The logo, ICON_LOGO dp wide in the middle, stays well inside it.
     vector(os.path.join(RES, "drawable", "ic_launcher_foreground.xml"),
            "The logo for the launcher icon, on its gradient (mipmap-anydpi/ic_launcher.xml).",
-           108, ICON_LOGO, HEIGHT, [(LEAD_ON_DARK, LEFT), (QUIET_ON_DARK, RIGHT), (LEAD_ON_DARK, NAME)])
+           108, ICON_LOGO, BASELINE, [(LEAD_ON_DARK, LEFT), (QUIET_ON_DARK, RIGHT), (LEAD_ON_DARK, NAME)])
     background(os.path.join(RES, "drawable", "ic_launcher_background.xml"))
     # The mark alone, since the name couldn't be read at this size. Only its shape counts, since
     # the system colors it, so both halves are whole.
