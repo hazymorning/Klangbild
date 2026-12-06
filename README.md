@@ -2,7 +2,8 @@
 
 Klangbild is an Android TV app that shows what's playing, and it's mostly there to look nice. The idea is to have it running in the background, where it just adds a bit to the mood.
 
-<a href="https://github.com/hazymorning/Klangbild/releases/latest/download/klangbild.apk"><img src="docs/screenshots/download.svg" width="290" alt="Download for Android TV"></a>
+<a href="https://github.com/hazymorning/Klangbild/releases/latest/download/klangbild.apk"><img src="docs/screenshots/download.svg" width="290" alt="Download for Android TV"></a><br>
+<sub>You only need this for the first [setup](#setup), since Klangbild can update itself after that.</sub>
 
 ## What it does
 
