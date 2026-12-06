@@ -31,11 +31,11 @@ RENDERS = os.path.join(ROOT, "layers", "ui", "build", "screenshots", "readme")
 OUT = os.path.join(ROOT, "docs", "screenshots")
 FONTS = os.path.join(ROOT, "layers", "ui", "src", "androidMain", "res", "font")
 
-# How round the corners of every picture and the video look on GitHub, in CSS px. GitHub shows the
-# README 830 px wide on a computer, and a picture in a third of the table 249 px wide.
+# How round the corners of every picture and the video look on GitHub, in CSS px. The repository's
+# page shows the README 838 px wide on a computer, and a picture in a third of the table 252 px wide.
 CORNER = 22
-COLUMN = 830
-THIRD = 249
+COLUMN = 838
+THIRD = 252
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_launcher_assets import ICON_LOGO, LOGO, NS  # noqa: E402  (the logo as the TV shows it)
