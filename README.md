@@ -15,8 +15,6 @@ Klangbild is an Android TV app that shows what's playing, and it's mostly there 
 
 It works with any speaker that's set up in Home Assistant, but it's mostly meant to be used with Music Assistant, since that lets it also show the [queue](#queue), lyrics, a few sentences about the artist and audiobook chapters. It can show what's playing in a few different ways, the music itself still gets picked in whatever app is already in use.
 
-![The same song twice, on the light background by day and on the dark one at night](docs/screenshots/day-and-night.jpg)
-
 **A few other things it can do:**
 
 ✓ HA actions as quick settings<br>

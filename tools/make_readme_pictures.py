@@ -807,11 +807,10 @@ class Room:
 
 def queue_ways():
     """The queue's three ways, each on the TV in the same room on a winter night: over a walnut
-    sideboard, lit by a table lamp and three candles. The record sleeve wears the cover of the day
-    and night picture's song."""
+    sideboard, lit by a table lamp and three candles. The record sleeve wears Desert Song's cover."""
     room = Room()
     tv = Tv(Room.W / 2, Room.VY, 1260, 9)
-    # The day and night song's cover, cut from its render inside its rounded corners (the artwork: 368 dp at 88 dp, 2 px per dp).
+    # Desert Song's cover, cut from its render inside its rounded corners (the artwork: 368 dp at 88 dp, 2 px per dp).
     cover = Image.open(os.path.join(RENDERS, "night.png")).convert("RGB").crop((192, 188, 896, 892))
     photo, light = room.photograph(tv, cover)
     for screen, name in (("queue-off", "mockup-queue-off"), ("queue-list", "mockup-queue-list"), ("cover-flow", "mockup-cover-flow")):
@@ -843,18 +842,6 @@ def daylight_room(W, H, tv, seed=21):
     lin = paint * (1 + mottle)[..., None] * light
     rim = (0.25 + 0.75 * np.clip(1.2 - x / W - 0.5 * y / H, 0, 1))[..., None] * np.ones(3) * 0.8
     return to_srgb(tonemap(lin * 1.25)), rim
-
-
-def day_and_night():
-    """One song twice: on the light wall by day, on the dark wall at night, side by side. Each TV
-    has as much wall above and below it as beside it: 90 px around its frame."""
-    W, H = 1200, 758
-    tv = Tv(W / 2, H / 2, 1010, 5)
-    day, rim = daylight_room(W, H, tv)
-    tv_frame(day, tv, os.path.join(RENDERS, "day.png"), rim, sheen=0.03, window=0.10)
-    night, light = dark_room(W, H, tv, light_colors("night"), 0.5)
-    tv_frame(night, tv, os.path.join(RENDERS, "night.png"), light * 0.16)
-    save(np.concatenate([day, night], axis=1), "day-and-night.jpg")
 
 
 # The icon and the download button ------------------------------------------------------------
@@ -907,7 +894,7 @@ def download_button(height=56, pad=20, radius=13):
 
 if __name__ == "__main__":
     # Pictures named on the command line (like icon) are made alone; without names, all of them.
-    steps = [now_playing, now_playing_light, queue_ways, day_and_night, icon, download_button]
+    steps = [now_playing, now_playing_light, queue_ways, icon, download_button]
     names = sys.argv[1:] or [step.__name__ for step in steps]
     for step in steps:
         if step.__name__ in names:

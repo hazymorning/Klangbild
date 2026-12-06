@@ -126,18 +126,12 @@ class ReadmeShotsTest {
         }
     }
 
-    /** One song twice: on the light wall by day and on the dark wall at night. */
+    /** Desert Song at night, whose cover the record sleeve in the queue's pictures wears. */
     @Test
-    fun dayAndNight() {
-        val day = Fixtures.scene(desertSong, appearance = Appearance.LIGHT)
-        shot("day") {
-            Stage(Fixtures.model(desertSong, next = polarNight, positionMs = 61_000L, clock = en.clock(Fixtures.at(14, 15), Fixtures.zone), group = "Living room", scene = day, t = en, appearance = Appearance.LIGHT))
-        }
+    fun night() {
         val night = Fixtures.scene(desertSong)
         shot("night") {
             Stage(Fixtures.model(desertSong, next = polarNight, positionMs = 61_000L, clock = en.clock(Fixtures.at(22, 30), Fixtures.zone), group = "Living room", scene = night, t = en))
         }
-        coverLights("day", day, warmth = 0f)
-        coverLights("night", night, warmth = 1f)
     }
 }
