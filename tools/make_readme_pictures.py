@@ -895,9 +895,10 @@ def icon(size=128):
     tile("icon.svg", size, size, round(size * 0.18), GRADIENT, "Klangbild", at, paths)
 
 
-def download_button(height=56, pad=26, radius=13):
+def download_button(height=56, pad=20, radius=13):
     """The download button: tools/download.svg (an arrow down to a line and the words in Jost,
-    their caps in the middle of their line) with [pad] px at both ends."""
+    their caps in the middle of their line) with [pad] px at both ends, about the space above and
+    below them."""
     paths, w, line = drawing(os.path.join(ROOT, "tools", "download.svg"))
     width = round(w + 2 * pad)
     at = f"translate({(width - w) / 2:.6g} {(height - line) / 2:.6g})"
