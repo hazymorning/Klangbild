@@ -160,8 +160,6 @@ It asks GitHub for a new version only when you press OK on Update under System i
 <summary><b>Contributing</b></summary>
 <br>
 
-Missing a feature, or want to build one yourself? Both are welcome. Please start a [discussion](https://github.com/hazymorning/Klangbild/discussions) first, so the idea can be talked through before any code is written. Questions are welcome there too.
-
-A calm design, privacy and a setup anyone can manage matter most here. If something falls short, like a jumpy transition, a confusing step or data going somewhere it shouldn't, a discussion about it helps a lot. Bugs can go straight to the [issues](https://github.com/hazymorning/Klangbild/issues).
+Missing a feature, or want to build one yourself? Both are very welcome. Please start a [discussion](https://github.com/hazymorning/Klangbild/discussions) first, so the idea can be talked through before any code is written. Questions are welcome there too.
 
 </details>
