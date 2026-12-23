@@ -138,6 +138,7 @@ class LanguageTest {
             Settings(),
             configured,
             configured.copy(maUrl = "http://192.168.1.5:8095", maToken = "t"),
+            configured.copy(maUrl = "http://192.168.1.5:8095", maToken = "t", transcript = true),
             configured.copy(roomLights = RoomLights("light.left", "light.middle", "light.right")),
             configured.copy(otherRooms = listOf("media_player.kitchen"), presenceSensors = listOf("binary_sensor.couch"), notifyWebhook = "hook"),
         )
@@ -153,6 +154,7 @@ class LanguageTest {
             }
             add(MenuContext(LinkState.CONNECTED, update = UpdateInfo("2026.10.24 (abc1234)")))
             add(MenuContext(LinkState.CONNECTED, notifyFailed = true))
+            add(MenuContext(LinkState.CONNECTED, transcriptsTooOld = true))
         }
         val out = LinkedHashSet<MenuRow>(SettingsMenu.groups(Settings(), MenuContext(), t))
         out += SettingsMenu.groups(Settings(), MenuContext(update = UpdateInfo("2026.10.5", "v2026.11.0")), t)
@@ -181,12 +183,13 @@ class LanguageTest {
         )
         val settings = listOf(Settings(), configured.copy(roomLights = RoomLights("light.left", null, null))).map { it.copy(quickActions = own) }
         val states = if (!buttons) listOf(emptyMap()) else ActionState.entries.map { st -> own.indices.associateWith { st } }
+        // All that can take the text column at once, though a song, an episode and a book each have only their own.
+        val inColumn = listOf(QuickItem.LYRICS, QuickItem.ARTIST, QuickItem.TRANSCRIPT, QuickItem.PODCAST_INFO, QuickItem.BOOK_INFO)
+        val columns = ColumnChoice.entries.map { choice -> inColumn.associateWith { choice } } + emptyMap()
         for (s in settings) for (music in listOf(true, false)) for (actions in states) {
             for (favorite in FavoriteState.entries + null) for (shuffle in listOf(true, false, null)) for (pending in StageView.entries + null) {
-                for (lyrics in ColumnChoice.entries + null) for (code in if (party) listOf(true, false, null) else listOf(null)) {
-                    // The artist info entry takes each of its values along with the lyrics'.
-                    val artist = lyrics
-                    val rows = QuickMenu.rows(s, QuickContext(pending, list = true, music, favorite, shuffle, actions, lyrics, code, artist), t)
+                for (column in columns) for (code in if (party) listOf(true, false, null) else listOf(null)) {
+                    val rows = QuickMenu.rows(s, QuickContext(pending, list = true, music, favorite, shuffle, actions, column, code), t)
                     add(QuickState(rows, 0))
                 }
             }

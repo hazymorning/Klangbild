@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""A Sendspin server for the speaker's end-to-end test (aiosendspin 10.2.0, as Music Assistant 2.10.7).
+"""A Sendspin server for the speaker's end-to-end tests (aiosendspin, as Music Assistant runs it).
 
 It waits for one client to connect to ws://127.0.0.1:PORT/sendspin, lets it in the way Music
 Assistant does (approval of an unpaired client, or pairing with its token), plays it a counter
 signal (every sample is its frame number, so the client can check each one) and runs the steps
-asked for: player commands, a clear, the end of the stream. Each line on stdout is one event,
-"EVENT key=value ..." or "EVENT {json}"; aiosendspin's own log goes to stderr.
+asked for: player commands, a clear, a cut, the end of the stream. Each line on stdout is one
+event, "EVENT key=value ..." or "EVENT {json}"; aiosendspin's own log goes to stderr.
 
-    python3 -m venv venv && venv/bin/pip install 'aiosendspin[server]==10.2.0'
+    python3 -m venv venv && venv/bin/pip install 'aiosendspin[server]==14.0.0'
     venv/bin/python -I ci/sendspin_server.py --port 0 --play-seconds 3 --volume-command 30 --end
 
 A few private methods of aiosendspin are wrapped to report what the client says, so the
-script belongs to that one version.
+script belongs to two of its versions: 14.0.0, which Music Assistant 2.11.1 runs, and 10.2.0,
+which 2.10.7 runs and which has no cut.
 """
 
 from __future__ import annotations
@@ -35,8 +36,10 @@ from aiosendspin.server import AudioFormat, ClientConnectedEvent, ClientDisconne
 from aiosendspin.server.connection import SendspinConnection
 from aiosendspin.server.roles.player.v1 import PlayerV1Role
 
-AIOSENDSPIN = "10.2.0"
+AIOSENDSPIN = ("10.2.0", "14.0.0")
 RATE, CHANNELS = 48_000, 2
+# How far ahead a stream is cut, and how many frame numbers it leaves out there.
+CUT_AHEAD_US, CUT_JUMP = 1_400_000, 30_000
 SENT = {"chunks": 0}
 
 
@@ -102,8 +105,9 @@ async def scenario(args: argparse.Namespace, server: SendspinServer, connected: 
             PairMethod.PAIRING_PSK, client_id=token.client_id, pairing_psk=token.pairing_psk))
         emit("PAIRED", client_id=client_id)
     else:
-        # What Music Assistant does for a client that offers unpaired access.
-        await server.trust_unpaired(client_id)
+        # What Music Assistant does for a client that offers unpaired access (10.2.0 calls it trust).
+        approve = getattr(server, "approve_unpaired", None) or server.trust_unpaired
+        await approve(client_id)
         emit("APPROVED", client_id=client_id)
     await wait_for(lambda: client.is_connected and client.available and player(client) is not None
                    and not client.awaits_role_state("player"), args.timeout, "player ready")
@@ -121,7 +125,8 @@ async def scenario(args: argparse.Namespace, server: SendspinServer, connected: 
              (args.command_at, "mute", True if args.mute_command else None),
              (args.command_at + 0.5, "unmute", True if args.mute_command else None),
              (args.command_at, "set_output_delay", args.output_delay_command),
-             (args.clear_after, "clear", True if args.clear_after is not None else None)]
+             (args.clear_after, "clear", True if args.clear_after is not None else None),
+             (args.cut_after, "cut", True if args.cut_after is not None else None)]
     steps = sorted((s for s in steps if s[0] is not None and s[2] is not None), key=lambda s: s[0])
     while time.monotonic() - t0 < args.play_seconds:
         while steps and steps[0][0] <= time.monotonic() - t0:
@@ -129,6 +134,16 @@ async def scenario(args: argparse.Namespace, server: SendspinServer, connected: 
             if name == "clear":
                 push.clear()
                 emit("STREAM_CLEARED", next_frame=frame)
+            elif name == "cut":
+                # As for an announcement: what comes in the next moments stays, what was sent for
+                # later is replaced.
+                end_us = max(push._channel_timing.values())  # noqa: SLF001
+                parts = round((end_us - push.now_us() - CUT_AHEAD_US) / 100_000)
+                if not await push.clear_from(end_us - parts * 100_000):
+                    raise RuntimeError("the stream could not be cut")
+                cut = frame - parts * (RATE // 10)
+                frame = cut + CUT_JUMP
+                emit("STREAM_CUT", frame=cut & 0xFFFF, next_frame=frame & 0xFFFF)
             elif name == "volume":
                 role.set_volume(int(value))
                 emit("COMMAND", command=name, value=value)
@@ -209,12 +224,13 @@ def main() -> int:
     p.add_argument("--mute-command", action="store_true", help="mute, and unmute 0.5 s later")
     p.add_argument("--output-delay-command", type=int, help="set_output_delay in ms")
     p.add_argument("--clear-after", type=float, help="stream/clear this many seconds after the start")
+    p.add_argument("--cut-after", type=float, help="stream/clear from a moment ahead on, this many seconds after the start")
     p.add_argument("--end", action="store_true", help="stream/end once the client has played everything")
     p.add_argument("--linger", type=float, default=30.0, help="seconds to keep the session afterwards")
     args = p.parse_args()
     logging.basicConfig(level=logging.WARNING, stream=sys.stderr)
-    if version("aiosendspin") != AIOSENDSPIN:
-        emit("ERROR", kind="version", detail=json.dumps(f"needs aiosendspin {AIOSENDSPIN}"))
+    if version("aiosendspin") not in AIOSENDSPIN:
+        emit("ERROR", kind="version", detail=json.dumps(f"needs aiosendspin {' or '.join(AIOSENDSPIN)}"))
         return 3
     report_client_state()
     return asyncio.run(run(args))

@@ -1,14 +1,18 @@
 package io.github.hazymorning.klangbild.speaker
 
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlin.concurrent.Volatile
 
 /**
  * The audio received and not yet played: PCM frames (16-bit stereo) in one ring, each chunk
- * with the server time of its first frame. One thread adds (the connection), one takes (the
- * audio thread); neither waits for the other or allocates. Clearing is asked for by the adding
- * side and carried out by the taking side, which skips everything added before the request.
+ * with the server time of its first frame. One thread adds and clears (the connection), one takes
+ * (the audio thread), and neither allocates. A clear gives the room back at once, since the server
+ * may fill it again right away, except for the chunk at hand: the taking side may be copying it
+ * and lets go of it itself. The audio thread only ever waits when it goes on to the next chunk
+ * in the very moment of a clear.
  */
-class ChunkQueue(capacityFrames: Int, private val maxChunks: Int = MAX_CHUNKS) {
+class ChunkQueue(capacityFrames: Int, private val maxChunks: Int = MAX_CHUNKS) : SynchronizedObject() {
     private val pcm = ShortArray(capacityFrames * 2)
     private val ringFrames = capacityFrames.toLong()
     private val chunkTime = LongArray(maxChunks)
@@ -23,7 +27,7 @@ class ChunkQueue(capacityFrames: Int, private val maxChunks: Int = MAX_CHUNKS) {
     @Volatile private var chunkTail = 0L
     @Volatile private var frameTail = 0L
 
-    /** Every chunk added before this one is to be skipped. */
+    /** If the chunk at hand was added before this one, it was cleared and is to be skipped. */
     @Volatile private var clearedBefore = 0L
 
     /** The taking side's place within the chunk at [chunkTail]. */
@@ -43,7 +47,7 @@ class ChunkQueue(capacityFrames: Int, private val maxChunks: Int = MAX_CHUNKS) {
             overflows++
             return false
         }
-        val slot = (chunkHead % maxChunks).toInt()
+        val slot = slotOf(chunkHead)
         chunkTime[slot] = serverUs
         chunkStart[slot] = frameHead
         chunkFrames[slot] = frames
@@ -60,34 +64,43 @@ class ChunkQueue(capacityFrames: Int, private val maxChunks: Int = MAX_CHUNKS) {
         return true
     }
 
-    /** Adding side: everything added so far is to go. */
+    /** Adding side: everything added so far goes. */
     fun clear() {
+        clearFrom(Long.MIN_VALUE)
         clearedBefore = chunkHead
     }
 
-    /**
-     * Taking side: the server time of the next frame to take, or [NONE] when nothing waits.
-     * Carries out a clear asked for meanwhile.
-     */
+    /** Adding side: every chunk to be played at server time [fromUs] or later goes, except the one at hand. */
+    fun clearFrom(fromUs: Long) {
+        synchronized(this) {
+            var head = chunkHead
+            while (head > chunkTail + 1 && chunkTime[slotOf(head - 1)] >= fromUs) head--
+            if (head < chunkHead) {
+                frameHead = chunkStart[slotOf(head)]
+                chunkHead = head
+            }
+        }
+    }
+
+    /** Taking side: the server time of the next frame to take, or [NONE] when nothing waits. */
     fun nextTimeUs(rate: Int): Long {
         skipCleared()
         if (chunkTail == chunkHead) return NONE
-        val slot = (chunkTail % maxChunks).toInt()
-        return chunkTime[slot] + offsetInChunk * 1_000_000L / rate
+        return chunkTime[slotOf(chunkTail)] + offsetInChunk * 1_000_000L / rate
     }
 
     /** Taking side: frames left in the chunk at hand (0 when nothing waits). */
     fun framesInChunk(): Int {
         skipCleared()
         if (chunkTail == chunkHead) return 0
-        return chunkFrames[(chunkTail % maxChunks).toInt()] - offsetInChunk
+        return chunkFrames[slotOf(chunkTail)] - offsetInChunk
     }
 
     /** Taking side: copies up to [frames] frames of the chunk at hand into [out] from frame [at]; how many it copied. */
     fun take(out: ShortArray, at: Int, frames: Int): Int {
         val n = minOf(frames, framesInChunk())
         if (n == 0) return 0
-        val slot = (chunkTail % maxChunks).toInt()
+        val slot = slotOf(chunkTail)
         var from = (((chunkStart[slot] + offsetInChunk) % ringFrames) * 2).toInt()
         var to = at * 2
         repeat(n * 2) {
@@ -101,7 +114,7 @@ class ChunkQueue(capacityFrames: Int, private val maxChunks: Int = MAX_CHUNKS) {
     /** Taking side: lets go of up to [frames] frames of the chunk at hand without copying them; how many. */
     fun skip(frames: Int): Int {
         val n = minOf(frames, framesInChunk())
-        if (n > 0) advance((chunkTail % maxChunks).toInt(), n)
+        if (n > 0) advance(slotOf(chunkTail), n)
         return n
     }
 
@@ -110,18 +123,17 @@ class ChunkQueue(capacityFrames: Int, private val maxChunks: Int = MAX_CHUNKS) {
         if (offsetInChunk == chunkFrames[slot]) {
             frameTail = chunkStart[slot] + chunkFrames[slot]
             offsetInChunk = 0
-            chunkTail++
+            synchronized(this) { chunkTail++ }
         }
     }
 
     private fun skipCleared() {
-        val until = clearedBefore
-        if (chunkTail >= until) return
-        val last = ((until - 1) % maxChunks).toInt()
-        frameTail = chunkStart[last] + chunkFrames[last]
-        chunkTail = until
-        offsetInChunk = 0
+        if (chunkTail >= clearedBefore) return
+        val slot = slotOf(chunkTail)
+        advance(slot, chunkFrames[slot] - offsetInChunk)
     }
+
+    private fun slotOf(chunk: Long) = (chunk % maxChunks).toInt()
 
     companion object {
         /** Music Assistant sends chunks of 15 to 150 ms; this many cover the whole ring at the shortest. */

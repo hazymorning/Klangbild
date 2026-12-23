@@ -3,24 +3,25 @@ package io.github.hazymorning.klangbild.data.ha
 import io.github.hazymorning.klangbild.data.ha.TrackMatch.sameItem
 import io.github.hazymorning.klangbild.data.ha.TrackMatch.sameTitle
 import io.github.hazymorning.klangbild.data.orNull
+import io.github.hazymorning.klangbild.data.ma.MaAbout
 import io.github.hazymorning.klangbild.data.ma.MaAuthException
 import io.github.hazymorning.klangbild.data.ma.MaClient
-import io.github.hazymorning.klangbild.data.ma.MaBios
 import io.github.hazymorning.klangbild.data.ma.MaLyrics
 import io.github.hazymorning.klangbild.data.ma.MaPosition
 import io.github.hazymorning.klangbild.data.ma.MaQueue
 import io.github.hazymorning.klangbild.data.ma.MaUnknownCommandException
+import io.github.hazymorning.klangbild.data.ma.QueueItem
 import io.github.hazymorning.klangbild.data.ma.QueueState
 import io.github.hazymorning.klangbild.data.ma.QueueWindow
 import io.github.hazymorning.klangbild.domain.EntityState
+import io.github.hazymorning.klangbild.domain.KnownAbout
+import io.github.hazymorning.klangbild.domain.KnownLyrics
 import io.github.hazymorning.klangbild.domain.MaLink
 import io.github.hazymorning.klangbild.domain.MediaKind
 import io.github.hazymorning.klangbild.domain.PlayerSnapshot
 import io.github.hazymorning.klangbild.domain.PlayerStatus
 import io.github.hazymorning.klangbild.domain.QueueInfo
 import io.github.hazymorning.klangbild.domain.QueuePlace
-import io.github.hazymorning.klangbild.domain.SongBio
-import io.github.hazymorning.klangbild.domain.SongLyrics
 import io.github.hazymorning.klangbild.domain.TrackInfo
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -59,11 +60,12 @@ data class QueueTiming(
  * The queue around the song that plays, for a Music Assistant player: Home Assistant's
  * `get_queue` (what comes next, full-size artwork, the album's year, the artists one by one)
  * and, with Music Assistant itself set up ([ma]), the whole queue around the current item, the
- * words of the song that plays ([MaLyrics]) and a few sentences about its artist ([MaBios]). One
- * read at a time: a new song cancels the read under way, so quick skips leave nothing running. A
- * Music Assistant song waits for its queue to describe it ([awaitsDetails]), and the song is
- * enriched with what the queue knows ([enrich]), its position too: Home Assistant rounds it down
- * to whole seconds, Music Assistant does not ([MaPosition]).
+ * words of the song or the episode that plays ([MaLyrics]) and a few sentences about the song's
+ * artist, the episode or the book ([MaAbout]). One read at a time: a new song cancels the read
+ * under way, so quick skips leave nothing running. A Music Assistant song waits for its queue to
+ * describe it ([awaitsDetails]), and the song is enriched with what the queue knows ([enrich]),
+ * its position too: Home Assistant rounds it down to whole seconds, Music Assistant does not
+ * ([MaPosition]).
  *
  * It shares [HaSource]'s [lock]; what it learns it hands on by [publish].
  */
@@ -117,17 +119,17 @@ internal class QueueReader(
     /** A station's pictures, ranked and steady while a song plays (only touched while publishing). */
     private val stationPictures = StationPictures()
 
-    /** The words of the song that plays and of the one up next, from Music Assistant itself. */
+    /** The words of what plays and of what is up next, from Music Assistant itself. */
     private val lyrics: MaLyrics? = ma?.let { MaLyrics(it, scope, now, publish) }
 
-    /** What was last known of the words of the song that plays (only touched while publishing). */
-    private var lastLyrics: SongLyrics? = null
+    /** What was last known of the words of the track that plays (only touched while publishing). */
+    private var lastLyrics: KnownLyrics? = null
 
-    /** What Music Assistant keeps about the artists of the song that plays and of the one up next. */
-    private val bios: MaBios? = ma?.let { MaBios(it, scope, now, publish) }
+    /** What Music Assistant can tell about what plays and about what is up next. */
+    private val about: MaAbout? = ma?.let { MaAbout(it, scope, now, publish) }
 
-    /** What was last known about the artist of the song that plays (only touched while publishing). */
-    private var lastBio: SongBio? = null
+    /** What was last known about the track that plays (only touched while publishing). */
+    private var lastAbout: KnownAbout? = null
 
     /** Where the song that plays stands, from Music Assistant's queue as it stands. */
     private val maPosition: MaPosition? = ma?.let { client ->
@@ -205,7 +207,7 @@ internal class QueueReader(
         maPosition?.stop()
         awaitEnd?.cancel()
         lyrics?.stop()
-        bios?.stop()
+        about?.stop()
     }
 
     /**
@@ -274,41 +276,40 @@ internal class QueueReader(
     }
 
     /**
-     * What Music Assistant knows of the words of [track], the song that plays: found by its URI,
-     * which Home Assistant names as what plays, else by the queue's current song when that is
-     * [track]. Null while nothing is known; without a URI (the link is down) what was known stays.
+     * What Music Assistant knows of the words of [track], which plays: a song's lyrics, found by
+     * the URI Home Assistant names as what plays, else by the queue's item ([itemOf]), or an
+     * episode's transcript, found by the queue's item, which also tells whether its times fit.
+     * Null while nothing is known. What was known of [track] stays while the queue says nothing.
      */
-    fun lyricsOf(track: TrackInfo, entity: EntityState?, w: QueueWindow?): SongLyrics? {
+    fun lyricsOf(track: TrackInfo, entity: EntityState?, w: QueueWindow?): KnownLyrics? {
         val loader = lyrics ?: return null
-        if (track.kind != MediaKind.MUSIC) return null
-        val uri = entity?.string("media_content_id")?.takeIf { it.contains("://") }
-            ?: w?.currentSong?.uri?.takeIf { w.current?.let { c -> sameTitle(c.title, track.title) } == true }
-        // Words still sung after the song has ended were timed for another recording: none.
-        val length = track.durationMs
-        val known = if (uri == null) {
-            lastLyrics?.takeIf { it.key == track.key }
-        } else {
-            loader.known(uri)?.let { SongLyrics(track.key, it.lyrics?.takeIf { l -> length == null || l.fit(length) }) }
+        val item = itemOf(track, entity, w)
+        val named = entity?.string("media_content_id")?.takeIf { it.contains("://") && track.kind == MediaKind.MUSIC }
+        val words = (named ?: item?.uri)?.let(loader::known)
+        val asPublished = if (track.kind == MediaKind.PODCAST) item?.asPublished else true
+        if (words != null && (words.lyrics == null || asPublished != null)) {
+            // Words still sung after the track has ended were timed for another recording: none.
+            val length = track.durationMs
+            val fitting = words.lyrics?.takeIf { asPublished == true && (length == null || it.fit(length)) }
+            lastLyrics = KnownLyrics(track.key, fitting, words.tooOld)
         }
-        if (known != null) lastLyrics = known
-        return known
+        return lastLyrics?.takeIf { it.key == track.key }
     }
 
     /**
-     * What Music Assistant knows about the artist of [track], the song that plays: the queue's
-     * current song's first artist, when that song is [track] (by the URI Home Assistant names as
-     * what plays, or by its title). Null while nothing is known; while the queue doesn't tell,
-     * what was known for [track] stays.
+     * What Music Assistant can tell about [track], which plays: about a song's first artist, or
+     * about the episode or the book itself, by the queue's item ([itemOf]). Null while nothing is
+     * known. What was known about [track] stays while the queue says nothing.
      */
-    fun bioOf(track: TrackInfo, entity: EntityState?, w: QueueWindow?): SongBio? {
-        val loader = bios ?: return null
-        if (track.kind != MediaKind.MUSIC) return null
-        val song = w?.currentSong?.takeIf { s ->
-            entity?.string("media_content_id") == s.uri || w.current?.let { c -> sameTitle(c.title, track.title) } == true
-        }
-        val known = if (song == null) lastBio?.takeIf { it.key == track.key } else loader.known(song)?.let { SongBio(track.key, it.bio) }
-        if (known != null) lastBio = known
-        return known
+    fun aboutOf(track: TrackInfo, entity: EntityState?, w: QueueWindow?): KnownAbout? {
+        val known = itemOf(track, entity, w)?.let { about?.known(it) }
+        if (known != null) lastAbout = KnownAbout(track.key, known.about)
+        return lastAbout?.takeIf { it.key == track.key }
+    }
+
+    /** The queue's current item when it is [track], by the URI Home Assistant names as what plays or by its title. */
+    private fun itemOf(track: TrackInfo, entity: EntityState?, w: QueueWindow?): QueueItem? = w?.currentItem?.takeIf { item ->
+        item.kind == track.kind && (entity?.string("media_content_id") == item.uri || w.current?.let { sameTitle(it.title, track.title) } == true)
     }
 
     /**
@@ -448,8 +449,7 @@ internal class QueueReader(
         maNext = MaNext(key, state.next, shape)
         if (read != null) {
             window = read
-            lyrics?.want(listOfNotNull(read.currentSong, read.nextSong))
-            bios?.want(listOfNotNull(read.currentSong, read.nextSong))
+            want(read)
         }
         publish()
     }
@@ -521,12 +521,7 @@ internal class QueueReader(
         queue = parsed
         window = read
         queueReadFor = key
-        // The words of the song that plays and of the one up next, and what is known about their
-        // artists, as they come; never waited for.
-        read?.let { w ->
-            lyrics?.want(listOfNotNull(w.currentSong, w.nextSong))
-            bios?.want(listOfNotNull(w.currentSong, w.nextSong))
-        }
+        read?.let(::want)
         publish()
         if (again || parsed == null) return
         // Music Assistant names the next item anew only when the player reports after the new one
@@ -540,6 +535,13 @@ internal class QueueReader(
             delay(CHAPTERS_AGAIN_MS)
             if (trackKey == key) readQueue(reread = true)
         }
+    }
+
+    /** Has the words of what plays and of what is up next looked up, and what there is to say about them; never waited for. */
+    private fun want(w: QueueWindow) {
+        val items = listOfNotNull(w.currentItem, w.nextItem)
+        lyrics?.want(items)
+        about?.want(items)
     }
 
     /** Whether Music Assistant's queue is worth reading again: it moved, it is old, or it is spoken word. */

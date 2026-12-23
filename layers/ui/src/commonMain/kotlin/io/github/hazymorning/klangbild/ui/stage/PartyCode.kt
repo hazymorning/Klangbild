@@ -30,44 +30,52 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
+/** What a party's card is drawn for: its side, which is the cover's (px), and the background it stands on. */
+internal data class CardLook(val sizePx: Int, val wall: Appearance)
+
+/** How a party's card looks in the place of this scene's cover. */
+internal val ArtworkScene.cardLook: CardLook get() = CardLook(cover.width, appearance)
+
 /**
- * A party's code as the stage shows it: its cards, one for each appearance on stage, and how far
- * it has come up ([shown], 0 to 1).
+ * A party's code as the stage shows it: its cards, one for each look on stage, and how far it has
+ * come up ([shown], 0 to 1).
  */
-internal class PartyCode<T : Any>(private val cards: Map<Appearance, T>, val shown: () -> Float) {
-    /** The card for [wall], or the other appearance's until that one is made. */
-    fun on(wall: Appearance): T? = cards[wall] ?: cards.values.firstOrNull()
+internal class PartyCode<T : Any>(private val cards: Map<CardLook, T>, val shown: () -> Float) {
+    /** The card in the place of [scene]'s cover, or the other background's until that one is made. */
+    fun on(scene: ArtworkScene): T? = scene.cardLook.let { look ->
+        cards[look] ?: cards.entries.firstOrNull { it.key.sizePx == look.sizePx }?.value
+    }
 }
 
 /**
  * The code of the party playing here ([url], null: none shows). [make] draws its card off the
- * main thread for each appearance on stage ([walls]: a crossfade to the other background has the
- * code on both sides), and anew when [key] (its size) changes. It comes up once its card is there
- * and goes in a quiet crossfade. Until the card of a new URL is made, the last one stays.
+ * main thread for each of the [looks] on stage: a change to the other background or the other
+ * view has the code on both sides. It comes up once its card is there and goes in a quiet
+ * crossfade. Until the card of a new URL is made, the last one stays.
  */
 @Composable
-internal fun <T : Any> rememberPartyCode(url: String?, walls: Set<Appearance>, key: Any, make: (String, Appearance) -> T?): PartyCode<T> {
+internal fun <T : Any> rememberPartyCode(url: String?, looks: Set<CardLook>, make: (String, CardLook) -> T?): PartyCode<T> {
     if (LocalStill.current) {
         // A still has the code at once.
-        val cards = remember(url, walls, key) {
-            if (url == null) emptyMap() else walls.mapNotNull { w -> make(url, w)?.let { w to it } }.toMap()
+        val cards = remember(url, looks) {
+            if (url == null) emptyMap() else looks.mapNotNull { l -> make(url, l)?.let { l to it } }.toMap()
         }
         return PartyCode(cards) { if (cards.isEmpty()) 0f else 1f }
     }
-    var made by remember(key) { mutableStateOf(emptyMap<Appearance, Pair<String, T>>()) }
-    LaunchedEffect(url, walls, key) {
+    var made by remember { mutableStateOf(emptyMap<CardLook, Pair<String, T>>()) }
+    LaunchedEffect(url, looks) {
         if (url == null) {
             // Let go once it has faded out, with a little time to spare.
             delay(Motion.SOFT_SWAP_MS + 200L)
             made = emptyMap()
             return@LaunchedEffect
         }
-        for (wall in walls) {
-            if (made[wall]?.first == url) continue
-            val card = withContext(Dispatchers.Default) { make(url, wall) } ?: continue
-            made = made + (wall to (url to card))
+        for (look in looks) {
+            if (made[look]?.first == url) continue
+            val card = withContext(Dispatchers.Default) { make(url, look) } ?: continue
+            made = made + (look to (url to card))
         }
-        made = made.filterKeys { it in walls }
+        made = made.filterKeys { it in looks }
     }
     val cards = made.mapValues { it.value.second }
     val shown by animateFloatAsState(
@@ -79,16 +87,16 @@ internal fun <T : Any> rememberPartyCode(url: String?, walls: Set<Appearance>, k
 }
 
 /**
- * The QR code of [url] as a card [sizePx] square, like the setup's: dark modules on whole pixels
- * on ivory (whiter on the light background). Null for a URL no QR code can hold.
+ * The QR code of [url] as a card with [look], like the setup's: dark modules on whole pixels on
+ * ivory (whiter on the light background). Null for a URL no QR code can hold.
  */
-internal fun partyCard(url: String, sizePx: Int, wall: Appearance): ImageBitmap? {
+internal fun partyCard(url: String, look: CardLook): ImageBitmap? {
     val matrix = try {
         QrCode.matrix(url)
     } catch (_: IllegalArgumentException) {
         return null
     }
-    return QrCard.of(matrix, sizePx, wall)
+    return QrCard.of(matrix, look.sizePx, look.wall)
 }
 
 /**

@@ -123,6 +123,18 @@ class LyricsTest {
     }
 
     @Test
+    fun `the place is found at every moment, also in a text of thousands of lines`() {
+        // Lines 0 to 6 seconds apart, some of them starting together, and a rest here and there.
+        val starts = List(3_000) { (it * 7_919L) % 6_001 }.runningFold(1_000L, Long::plus)
+        val l = Lyrics(starts.map { LyricLine(it, "Zeile") }, breaks = starts.filterIndexed { i, _ -> i % 37 == 5 }.map { it + 400 })
+        for (ms in 0L..starts.last() step 977) {
+            val i = starts.indexOfLast { it <= ms }
+            val rested = i >= 0 && l.breaks.any { it in (starts[i] + 1)..ms }
+            assertThat(l.placeAt(ms), "$ms ms").isEqualTo(LyricPlace(i.coerceAtLeast(0), lit = i >= 0 && !rested))
+        }
+    }
+
+    @Test
     fun `the last line dims once it is sung, so a long outro is quiet`() {
         // Lines four seconds apart: the last one is sung as long.
         val l = Lrc.parse("[00:05.00]Eins\n[00:09.00]Zwei\n[00:13.00]Drei\n[00:17.00]Vier")!!

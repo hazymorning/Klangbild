@@ -64,9 +64,9 @@ class SongChangeBlinkTest {
     fun theArtistsPageLeavesFromWhereItStood() {
         val night = Fixtures.track(SyntheticCover.NIGHT_DRIVE)
         val moss = Fixtures.track(SyntheticCover.MOSS)
-        var stage by mutableStateOf(StageData(night, Fixtures.scene(night, mdpi, Appearance.DARK), bio = Fixtures.neonBio))
+        var stage by mutableStateOf(StageData(night, Fixtures.scene(night, mdpi, Appearance.DARK), about = Fixtures.neonBio))
         compose.mainClock.autoAdvance = false
-        compose.setContent { BioTheater(stage) }
+        compose.setContent { AboutTheater(stage) }
         // The pages are set off the main thread, so the clock runs on until the first one stands.
         compose.waitUntil(timeoutMillis = 10_000) {
             compose.mainClock.advanceTimeBy(100)
@@ -85,9 +85,9 @@ class SongChangeBlinkTest {
 
     /** The theater with the artist's page where a stage has one. */
     @Composable
-    private fun BioTheater(stage: StageData) {
+    private fun AboutTheater(stage: StageData) {
         val modelFor = remember {
-            { s: StageData -> s.bio?.let { Fixtures.bioModel(s.track, it, scene = s.scene) } ?: Fixtures.model(s.track, scene = s.scene) }
+            { s: StageData -> s.about?.let { Fixtures.aboutModel(s.track, it, scene = s.scene) } ?: Fixtures.model(s.track, scene = s.scene) }
         }
         CompositionLocalProvider(LocalTexts provides Fixtures.texts) {
             StageTheater(stage = stage, status = PlayerStatus.PLAYING, modelFor = modelFor)

@@ -280,8 +280,8 @@ internal fun coverScale(level: Float, appearance: Appearance): Triple<Float, Flo
  * The text column. By default it holds the text block, centered on the cover from the first cap
  * height to the last baseline: (work), title, (version), artist, album · year, then the slot
  * (the progress bar, the station or a notice). The footer ends at the column's foot. With
- * [StageModel.lyrics] the column shows the lyrics ([LyricsText]), with [StageModel.bio] a few
- * sentences about the artist ([BioText]), and with [StageModel.queue] the queue ([QueueText]) as
+ * [StageModel.lyrics] the column shows the lyrics ([LyricsText]), with [StageModel.about] a few
+ * sentences about the track ([AboutText]), and with [StageModel.queue] the queue ([QueueText]) as
  * [queuePlan] has it. A theater plans it for the rows too ([QueueRowsLayer]) and keeps each
  * stage's slot room through a change ([QueueRooms]). [alpha] and [rise] animate a change line by
  * line, [textLevel] dims the text in a pause, and [shift] moves the column from its place in the
@@ -302,9 +302,9 @@ internal fun TextLayer(
         LyricsText(model, lyrics, modifier, alpha, rise, textLevel, shift)
         return
     }
-    val bio = model.bio
-    if (bio != null) {
-        BioText(model, bio, modifier, alpha, rise, textLevel, shift)
+    val about = model.about
+    if (about != null) {
+        AboutText(model, about, modifier, alpha, rise, textLevel, shift)
         return
     }
     if (queuePlan != null) {
@@ -436,15 +436,15 @@ internal fun FooterLine(line: AnnotatedString?, styles: StageStyles, modifier: M
 }
 
 /**
- * [footer] as one line of a column [width] px wide: its text whole if it fits, else its title
- * alone rather than a cut-off artist ([fitFooter]). Null while it holds nothing.
+ * [footer] as one line of a column [width] px wide: its text whole if it fits, else its short
+ * form rather than a cut-off end ([fitFooter]). Null while it holds nothing.
  */
 @Composable
 internal fun rememberFooter(footer: Footer?, styles: StageStyles, width: Int): AnnotatedString? {
     val measurer = rememberTextMeasurer(cacheSize = 4)
     return remember(footer, styles, width) {
         if (footer == null || (footer.place == null && footer.text == null)) return@remember null
-        val text = footer.text?.let { full -> fitFooter(measurer, full, footer.title, styles.footer, width) { footerText(footer.place, footer.lead, it, styles) } }
+        val text = footer.text?.let { full -> fitFooter(measurer, full, footer.short, styles.footer, width) { footerText(footer.place, footer.lead, it, styles) } }
         footerText(footer.place, footer.lead, text, styles)
     }
 }

@@ -6,6 +6,7 @@ import io.github.hazymorning.klangbild.data.bearer
 import io.github.hazymorning.klangbild.data.bodyBytes
 import io.github.hazymorning.klangbild.data.fetch
 import io.github.hazymorning.klangbild.data.textBelow
+import io.github.hazymorning.klangbild.domain.Cue
 import io.github.hazymorning.klangbild.domain.MaLink
 import io.github.hazymorning.klangbild.json.double
 import io.github.hazymorning.klangbild.json.string
@@ -25,9 +26,12 @@ import kotlinx.io.IOException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlin.math.roundToLong
+import kotlin.time.Clock
 
 /** Music Assistant rejected the token. */
 class MaAuthException : IOException("Music Assistant rejected the token")
@@ -40,8 +44,9 @@ class MaUnknownCommandException(command: String) : IOException("Music Assistant 
 
 /**
  * Music Assistant's own API, for what Home Assistant does not pass on: the whole queue, meaning
- * what was played before the current song and what follows it, and a song's words. Optional:
- * without an address and a token (from the setup page) Klangbild works from Home Assistant alone.
+ * what was played before the current song and what follows it, the words of a song or a podcast
+ * episode, and what there is to say about an artist, an episode or a book. Optional: without an
+ * address and a token (from the setup page) Klangbild works from Home Assistant alone.
  *
  * One HTTP call per command (`POST <base>/api`, the long-lived token as bearer), only to the
  * address set up; the cleartext guard of the shared client keeps plain HTTP inside the home
@@ -53,11 +58,12 @@ class MaClient(
     private val token: String,
     /** How long a command may take, reading included. */
     private val callTimeoutMs: Long = CALL_TIMEOUT_MS,
-    /** How long a lyrics request may take, and wait for its next bytes. */
+    /** How long a request for lyrics or a transcript may take, and wait for its next bytes. */
     private val lyricsTimeoutMs: Long = LYRICS_TIMEOUT_MS,
+    private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
-    /** The commands Music Assistant has said it does not know. */
-    private val unknown = HashSet<String>()
+    /** The commands Music Assistant has said it does not know, and when it did. */
+    private val unknown = HashMap<String, Long>()
     private val lock = SynchronizedObject()
 
     /** The items of queue [queueId] from [offset], at most [limit], in play order. */
@@ -121,9 +127,9 @@ class MaClient(
     }
 
     /**
-     * The queue a party of Music Assistant's Party plugin plays to (`party/player`), while its
-     * guests may join; null while guest access is off. Throws [MaUnknownCommandException] where
-     * the plugin is not there.
+     * The queue a party of Music Assistant's Party plugin plays to (`party/player`). Before Music
+     * Assistant 2.11 it is null while guest access is off. Throws [MaUnknownCommandException]
+     * where the plugin is not there.
      */
     suspend fun partyPlayer(): String? = command("party/player", JsonObject(emptyMap())).string()?.takeIf { it.isNotBlank() }
 
@@ -150,14 +156,39 @@ class MaClient(
     }
 
     /**
-     * The artist [itemId] of the provider [provider] as Music Assistant has it
-     * (`music/artists/get`): from its library where it is there, with what Music Assistant keeps
-     * about it, else as the provider describes it. Reading a library artist also has Music
-     * Assistant look for what is still missing about it. Null for an answer that isn't an artist.
+     * The transcript of the podcast episode [itemId] of the provider [provider]
+     * (`music/podcasts/podcast_episode_transcript`, Music Assistant 2.11 and later): its cues,
+     * none for a text without times. The first time, Music Assistant fetches it from the
+     * podcast's host, so the call may take as long as one for lyrics. Null when there is none,
+     * which Music Assistant also says when the host doesn't answer it. Throws
+     * [MaUnknownCommandException] on a version without the command.
      */
-    suspend fun artist(itemId: String, provider: String): JsonObject? = command(
-        "music/artists/get",
+    suspend fun transcript(itemId: String, provider: String): List<Cue>? {
+        val args = buildJsonObject {
+            put("item_id", itemId)
+            put("provider_instance_id_or_domain", provider)
+        }
+        // The text to read, then the same with the times it is spoken.
+        val answer = command(TRANSCRIPT_COMMAND, args, timeoutMs = lyricsTimeoutMs, readTimeoutMs = lyricsTimeoutMs) as? JsonArray
+        if (answer == null || answer.all { it is JsonNull }) return null
+        return (answer.getOrNull(1) as? JsonArray).orEmpty().mapNotNull { e ->
+            val cue = e as? JsonObject ?: return@mapNotNull null
+            val start = cue.double("start") ?: return@mapNotNull null
+            Cue((start * 1_000).roundToLong(), cue.double("end")?.let { (it * 1_000).roundToLong() }, cue.string("text").orEmpty(), cue.string("speaker"))
+        }
+    }
+
+    /**
+     * The item [itemId] of the provider [provider] in full, an artist, an episode or a book by its
+     * media [type] (`music/item`): from Music Assistant's library where it is there, with what
+     * Music Assistant keeps about it, else as the provider describes it. Reading a library artist
+     * also has Music Assistant look for what is still missing about it. Null for an answer that
+     * isn't an item.
+     */
+    suspend fun item(type: String, itemId: String, provider: String): JsonObject? = command(
+        "music/item",
         buildJsonObject {
+            put("media_type", type)
             put("item_id", itemId)
             put("provider_instance_id_or_domain", provider)
         },
@@ -166,10 +197,11 @@ class MaClient(
     /**
      * One command; canceling the coroutine cancels the request. It may take [timeoutMs], reading
      * included, and wait [readTimeoutMs] for the next bytes instead of as long as the engine lets it.
-     * A command Music Assistant has said it does not know fails at once, without a request.
+     * A command Music Assistant has said it does not know fails at once, without a request, for
+     * [UNKNOWN_MS]: when it starts, it answers before its plugins have added theirs.
      */
     private suspend fun command(name: String, args: JsonObject, timeoutMs: Long = callTimeoutMs, readTimeoutMs: Long? = null): JsonElement {
-        if (synchronized(lock) { name in unknown }) throw MaUnknownCommandException(name)
+        if (synchronized(lock) { unknown[name]?.let { now() - it < UNKNOWN_MS } } == true) throw MaUnknownCommandException(name)
         val body = buildJsonObject {
             put("message_id", name)
             put("command", name)
@@ -187,9 +219,8 @@ class MaClient(
         ) { response ->
             val code = response.status.value
             if (code == 401 || code == 403) throw MaAuthException()
-            // An older version says so in words: "Invalid Command: …".
-            if (code == 400 && response.bodyBytes(UNKNOWN_PEEK_BYTES).decodeToString().startsWith("Invalid Command")) {
-                synchronized(lock) { unknown += name }
+            if (code == 400 && UNKNOWN.containsMatchIn(response.bodyBytes(UNKNOWN_PEEK_BYTES).decodeToString())) {
+                synchronized(lock) { unknown[name] = now() }
                 throw MaUnknownCommandException(name)
             }
             if (!response.status.isSuccess()) throw HttpStatusException("Music Assistant", code)
@@ -213,6 +244,7 @@ class MaClient(
         private const val CALL_TIMEOUT_MS = 10_000L
 
         private const val LYRICS_COMMAND = "metadata/get_track_lyrics"
+        private const val TRANSCRIPT_COMMAND = "music/podcasts/podcast_episode_transcript"
 
         /**
          * Timeout for a lyrics request. Music Assistant queries its online lyrics service at most
@@ -220,7 +252,13 @@ class MaClient(
          */
         private const val LYRICS_TIMEOUT_MS = 75_000L
 
-        /** Enough of a refusal to read its first words. */
+        /** A command Music Assistant didn't know is sent again after this long. */
+        const val UNKNOWN_MS = 60 * 60_000L
+
+        /** How a version before 2.11 says that it doesn't know a command, and the number a later one gives for it. */
+        private val UNKNOWN = Regex("""^Invalid Command|"error_code": ?12\b""")
+
+        /** Enough of a refusal to find that. */
         private const val UNKNOWN_PEEK_BYTES = 256L
     }
 }

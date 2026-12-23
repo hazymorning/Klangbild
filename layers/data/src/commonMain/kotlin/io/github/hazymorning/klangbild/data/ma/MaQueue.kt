@@ -13,28 +13,50 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlin.math.abs
 import kotlin.math.roundToLong
 
 /**
  * The part of a queue around its current item: what was played (most recent last), what
- * comes, and how fast the current item plays (a book at 1.5×). The current item and the next,
- * when they are songs, as far as their words go ([currentSong], [nextSong]).
+ * comes, and how fast the current item plays (a book at 1.5×). [currentItem] and [nextItem] are
+ * the current item and the next as Music Assistant gave them, for their words and the sentences
+ * about them.
  */
 data class QueueWindow(
     val played: List<TrackInfo>,
     val current: TrackInfo?,
     val coming: List<TrackInfo>,
     val speed: Float = 1f,
-    val currentSong: QueueSong? = null,
-    val nextSong: QueueSong? = null,
+    val currentItem: QueueItem? = null,
+    val nextItem: QueueItem? = null,
 )
 
 /**
- * A song of Music Assistant's queue as far as its words go: its URI, the item as Music Assistant
- * gave it (to ask for its words with), and the words it brought along ([lyrics] plain or with
- * times, [lrcLyrics] with times), if any.
+ * A song, a podcast episode or a book of Music Assistant's queue: its URI and its [media] item as
+ * Music Assistant gave it, to ask for its words with and to read what it brought along.
  */
-data class QueueSong(val uri: String, val item: JsonObject, val lyrics: String?, val lrcLyrics: String?)
+data class QueueItem(
+    val uri: String,
+    val kind: MediaKind,
+    val media: JsonObject,
+    /**
+     * Whether the audio is about as long as its publisher says, as far as both lengths are known,
+     * or null before Music Assistant has opened it. A podcast's host may add ads for each
+     * listener, and then no time in the transcript fits.
+     */
+    val asPublished: Boolean? = null,
+) {
+    private val metadata: JsonObject? get() = media["metadata"] as? JsonObject
+
+    /** The words a song brought along: [lyrics] plain or with times, [lrcLyrics] with times. */
+    val lyrics: String? get() = text("lyrics")
+    val lrcLyrics: String? get() = text("lrc_lyrics")
+
+    /** Whether an episode has a transcript, null while its provider can't tell. */
+    val hasTranscript: Boolean? get() = metadata?.boolean("has_transcript")
+
+    private fun text(key: String): String? = metadata?.string(key)?.takeIf { it.isNotBlank() }
+}
 
 /**
  * Music Assistant's queue as it stands (`player_queues/get`): the current item's index, the
@@ -71,8 +93,8 @@ object MaQueue {
             current = tracks.getOrNull(at),
             coming = if (at < 0) emptyList() else tracks.drop(at + 1).filterNotNull(),
             speed = (items.getOrNull(at) as? JsonObject)?.let(::speed) ?: 1f,
-            currentSong = (items.getOrNull(at) as? JsonObject)?.let(::song),
-            nextSong = (items.getOrNull(at + 1) as? JsonObject)?.takeIf { at >= 0 }?.let(::song),
+            currentItem = (items.getOrNull(at) as? JsonObject)?.let(::item),
+            nextItem = (items.getOrNull(at + 1) as? JsonObject)?.takeIf { at >= 0 }?.let(::item),
         )
     }
 
@@ -104,13 +126,24 @@ object MaQueue {
         )
     }
 
-    /** A queue item that is a song, with its URI and the words it brought (`media_item.metadata`); null for anything else. */
-    fun song(item: JsonObject): QueueSong? {
+    /** A queue item that is a song, an episode or a book, by its URI; null for anything else, like a station. */
+    fun item(item: JsonObject): QueueItem? {
         val media = item["media_item"] as? JsonObject ?: return null
-        if (media.string("media_type") != "track") return null
+        val kind = MediaKind.fromType(media.string("media_type"))?.takeIf { it != MediaKind.RADIO } ?: return null
         val uri = media.string("uri")?.takeIf { it.isNotBlank() } ?: return null
-        val metadata = media["metadata"] as? JsonObject
-        return QueueSong(uri, media, metadata?.string("lyrics")?.takeIf { it.isNotBlank() }, metadata?.string("lrc_lyrics")?.takeIf { it.isNotBlank() })
+        return QueueItem(uri, kind, media, asPublished(media, item["streamdetails"] as? JsonObject))
+    }
+
+    /**
+     * [QueueItem.asPublished] for [media] and the [stream] that plays it. Music Assistant names
+     * the codec once it has opened the audio. Until then the stream only repeats [media]'s length.
+     */
+    private fun asPublished(media: JsonObject, stream: JsonObject?): Boolean? {
+        val codec = (stream?.get("audio_format") as? JsonObject)?.string("codec_type")
+        if (codec == null || codec == UNKNOWN_CODEC) return null
+        val published = media.double("duration")?.takeIf { it > 0 }
+        val played = stream.double("duration")?.takeIf { it > 0 }
+        return published == null || played == null || abs(played - published) <= LENGTH_SLACK_S
     }
 
     /** How fast an item plays: Music Assistant keeps a book's or an episode's speed with its queue item. */
@@ -231,4 +264,9 @@ object MaQueue {
     /** More chapters than any book has; a list longer than this is cut, never trusted to be small. */
     private const val MAX_CHAPTERS = 1_000
 
+    /** The audio of an episode as published is within a few seconds of the length its feed gives, and an ad is longer than this. */
+    private const val LENGTH_SLACK_S = 8.0
+
+    /** What Music Assistant calls a codec it doesn't know (yet). */
+    private const val UNKNOWN_CODEC = "?"
 }

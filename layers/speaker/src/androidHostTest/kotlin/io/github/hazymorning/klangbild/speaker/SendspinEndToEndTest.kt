@@ -36,7 +36,7 @@ import kotlin.test.Test
 
 /**
  * The speaker's connection against the reference implementation Music Assistant runs:
- * aiosendspin 10.2.0 ([SendspinServer]). It runs only when given a Python with that package
+ * aiosendspin 14.0.0 ([SendspinServer]). It runs only when given a Python with that package
  * (`-Pklangbild.sendspin=/path/to/venv/bin/python`), as CI does.
  */
 class SendspinEndToEndTest {
@@ -73,7 +73,7 @@ class SendspinEndToEndTest {
             }
             chunks += Chunk(timestampUs, first, length / 4, arrivalUs, clock?.clientTime(timestampUs), steady, events.count { it == "clear" })
         }
-        override fun streamClear() { events += "clear" }
+        override fun streamClear(fromUs: Long?) { events += "clear" }
         override fun streamEnd() { events += "end" }
         override fun volume(volume: Int) {
             this.volume = volume
@@ -89,7 +89,7 @@ class SendspinEndToEndTest {
         }
         override fun group(playing: Boolean) = Unit
         override fun beat(timestampUs: Long, downbeat: Boolean) = Unit
-        override fun beatsCleared() = Unit
+        override fun beatsCleared(fromUs: Long?) = Unit
         override fun paired(record: PairingRecord) {
             records += record
             events += "paired"
@@ -180,9 +180,9 @@ class SendspinEndToEndTest {
                 speaker.audio(timestampUs, sendAheadUs, bytes, offset, length, arrivalUs)
                 playback.queue.add(timestampUs, bytes, offset, length / 4)
             }
-            override fun streamClear() {
-                speaker.streamClear()
-                playback.clear()
+            override fun streamClear(fromUs: Long?) {
+                speaker.streamClear(fromUs)
+                playback.clear(fromUs)
             }
         }
         assertThat(playback.open()).isTrue()
