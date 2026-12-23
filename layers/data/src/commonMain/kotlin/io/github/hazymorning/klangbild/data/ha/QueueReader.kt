@@ -439,13 +439,13 @@ internal class QueueReader(
         val key = trackKey ?: return
         val q = queueFor(key) ?: return
         val id = maQueueId(q) ?: return
-        val (_, state) = queueAsItStands(client, id) ?: return
+        val (answer, state) = queueAsItStands(client, id) ?: return
         val shape = QueueShape(state.index, state.nextId, state.items)
         val same = maNext?.let { it.key == key && it.shape == shape } == true
         val read = state.index?.let { windowAt(client, id, it) }?.takeIf { matches(it, state.current) }
         if (trackKey != key) return
         if (same && (read == null || read == window)) return
-        maNext = MaNext(key, state.next, shape)
+        maNext = MaNext(key, if (MaQueue.nextKnown(answer)) state.next else read?.coming?.firstOrNull(), shape)
         if (read != null) {
             window = read
             lyrics?.want(listOfNotNull(read.currentSong, read.nextSong))
@@ -518,7 +518,8 @@ internal class QueueReader(
         // whose speed can change at any time.
         val read = parsed?.let { q -> if (!again || windowStale(q)) readWindow(q) else window } ?: window.takeIf { again }
         if (trackKey != key) return
-        queue = parsed
+        // Right after a skip only Music Assistant's own queue, if it is set up, says what comes next.
+        queue = if (parsed?.nextKnown == false) parsed.copy(next = read?.coming?.firstOrNull()) else parsed
         window = read
         queueReadFor = key
         // The words of the song that plays and of the one up next, and what is known about their
