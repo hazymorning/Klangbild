@@ -1,6 +1,7 @@
 package io.github.hazymorning.klangbild.data.ha
 
 import io.github.hazymorning.klangbild.data.ma.MaClient
+import io.github.hazymorning.klangbild.data.ma.MaQueue
 import io.github.hazymorning.klangbild.domain.EntityState
 import io.github.hazymorning.klangbild.domain.MediaKind
 import io.github.hazymorning.klangbild.domain.PlayerAbilities
@@ -163,10 +164,12 @@ object PlayerParser {
     fun queue(response: JsonObject, entityId: String, baseUrl: String): QueueInfo? {
         val q = response[entityId] as? JsonObject ?: return null
         val current = q["current_item"] as? JsonObject
-        val next = q["next_item"] as? JsonObject
+        val nextKnown = MaQueue.nextKnown(q)
+        val next = (q["next_item"] as? JsonObject)?.takeIf { nextKnown }
         return QueueInfo(
             current = current?.let { queueItem(it, baseUrl) },
             next = next?.let { queueItem(it, baseUrl) },
+            nextKnown = nextKnown,
             name = q.string("name")?.trim()?.takeIf { it.isNotEmpty() },
             queueId = q.string("queue_id")?.takeIf { it.isNotBlank() },
             currentIndex = q.int("current_index")?.takeIf { it >= 0 },
