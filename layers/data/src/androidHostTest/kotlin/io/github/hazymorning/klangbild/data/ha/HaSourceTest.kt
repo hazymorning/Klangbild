@@ -344,13 +344,17 @@ class HaSourceTest {
         s.stop()
     }
 
-    /** A stand-in Music Assistant whose Party plugin answers `party/player` with [party]. */
-    private fun partyServer(party: () -> MockResponse) = MockWebServer().apply {
+    /** A stand-in Music Assistant whose Party plugin answers `party/player` with [party], and `party/url` with a link while [guests] may join. */
+    private fun partyServer(guests: () -> Boolean = { true }, party: () -> MockResponse) = MockWebServer().apply {
         dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val command = Json.parseToJsonElement(request.body!!.utf8()).jsonObject["command"]!!.jsonPrimitive.content
                 maCommands += command
-                return if (command == "party/player") party() else MockResponse.Builder().body("[]").build()
+                return when (command) {
+                    "party/player" -> party()
+                    "party/url" -> MockResponse.Builder().body(if (guests()) "\"http://192.168.1.5:8095/?join=Q4WZ8TNP\"" else "null").build()
+                    else -> MockResponse.Builder().body("[]").build()
+                }
             }
         }
         start()
@@ -362,7 +366,8 @@ class HaSourceTest {
     fun `a party is told while it plays to this speaker, not while it plays elsewhere`() = runBlocking {
         player = """{"media_title":"Erstes Lied","media_artist":"A","app_id":"music_assistant","mass_player_type":"player","active_queue":"q1"}"""
         var answer = "\"q2\""
-        val ma = partyServer { MockResponse.Builder().body(answer).build() }
+        var guests = true
+        val ma = partyServer({ guests }) { MockResponse.Builder().body(answer).build() }
         try {
             val s = source(ma = MaClient(http, ma.url("/").toString().trimEnd('/'), "ma-token"), partyMs = 100L)
             s.start()
@@ -371,7 +376,11 @@ class HaSourceTest {
             assertThat(s.state.value.party).isFalse()
             answer = "\"q1\""
             withTimeout(5_000) { s.state.first { it.party } }
-            // Guest access off: the party is over.
+            // Guest access off: the party is over, though Music Assistant 2.11 still names its queue.
+            guests = false
+            withTimeout(5_000) { s.state.first { !it.party } }
+            guests = true
+            withTimeout(5_000) { s.state.first { it.party } }
             answer = "null"
             withTimeout(5_000) { s.state.first { !it.party } }
             s.stop()
