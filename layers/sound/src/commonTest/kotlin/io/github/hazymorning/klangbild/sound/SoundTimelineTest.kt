@@ -72,11 +72,23 @@ class SoundTimelineTest {
     }
 
     @Test
+    fun `a beat stream cleared from a time on keeps the beats before it`() {
+        push(0, 0.5f)
+        push(100_000, 0.5f)
+        for (i in 1..4) timeline.beat(i * 20_000L, downbeat = i == 2)
+        timeline.clearBeats(fromUs = 60_000)
+        val out = SoundFrame()
+        timeline.read(120_000, out)
+        assertThat(out.beatUs).isEqualTo(40_000)
+        assertThat(out.downbeat).isTrue()
+    }
+
+    @Test
     fun `a cleared beat stream forgets every beat, and a clear forgets everything`() {
         push(0, 0.1f)
         push(50_000, 0.2f)
         timeline.beat(40_000, downbeat = false)
-        timeline.clearBeats()
+        timeline.clearBeats(fromUs = Long.MIN_VALUE)
         val out = SoundFrame()
         assertThat(timeline.read(70_000, out)).isTrue()
         assertThat(out.loudness).isEqualTo(0.2f)

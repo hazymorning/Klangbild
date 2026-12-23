@@ -109,7 +109,7 @@ python3 ci/compare-pictures.py before/ layers/ui/build/screenshots/ changes/   #
 python3 ci/check-release-notes.py docs/releases/v2026.12.0.md  # the form, length and wording of a release's notes
 python3 tools/make_launcher_assets.py                          # banner, icons and the setup screens' logo from tools/logo.svg
 python3 tools/make_readme_pictures.py                          # the README's mockups, logo and download button
-./gradlew :speaker:testAndroidHostTest --tests '*EndToEndTest*' -Pklangbild.sendspin=$PWD/venv/bin/python   # first: python3 -m venv venv && venv/bin/pip install 'aiosendspin[server]==10.2.0'
+./gradlew :speaker:testAndroidHostTest --tests '*EndToEndTest*' -Pklangbild.sendspin=$PWD/venv/bin/python   # first: python3 -m venv venv && venv/bin/pip install 'aiosendspin[server]==14.0.0'
 ffmpeg -i klangbild.mp4 -an -c:v libsvtav1 -preset 5 -crf 32 -g 300 -pix_fmt yuv420p10le -svtav1-params tune=0 -f avif docs/screenshots/film.avif   # the README's video, from the promo video kept outside the repository, then make_readme_pictures.py film rounds its corners
 ```
 
@@ -138,8 +138,8 @@ ffmpeg -i klangbild.mp4 -an -c:v libsvtav1 -preset 5 -crf 32 -g 300 -pix_fmt yuv
   into a contact sheet with Pillow, and look at it with the Read tool.
 - The emulator smoke test talks to `ci/fake_ha.py`, a stand-in Home Assistant. With it running
   locally, `-Pklangbild.fakeHa=http://127.0.0.1:8123` lets `FirstLaunchTest` talk to it. The
-  speaker's end-to-end tests play from aiosendspin 10.2.0 (`ci/sendspin_server.py`), the version
-  Music Assistant 2.10.7 runs.
+  speaker's end-to-end tests play from aiosendspin 14.0.0 (`ci/sendspin_server.py`), the version
+  Music Assistant 2.11.1 runs, and the smoke test from 10.2.0, the version 2.10.7 runs.
 - CI runs three jobs in parallel: the release APK (followed by the emulator smoke test and the key
   rotation checks), every module's tests with their pictures, and lint. On a pull request a fourth
   job renders the base branch's pictures. CI doesn't run for a change that only touches the

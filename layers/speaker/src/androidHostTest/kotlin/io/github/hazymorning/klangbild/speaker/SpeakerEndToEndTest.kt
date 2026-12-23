@@ -29,7 +29,7 @@ import kotlin.test.Test
 
 /**
  * The speaker as a whole (its store, connection, playback and audio thread) against aiosendspin
- * 10.2.0 ([SendspinServer]). Runs only when given a Python with that package
+ * 14.0.0 ([SendspinServer]). Runs only when given a Python with that package
  * (`-Pklangbild.sendspin=/path/to/venv/bin/python`).
  */
 @RunWith(AndroidJUnit4::class)
@@ -112,6 +112,32 @@ class SpeakerEndToEndTest {
                 assertThat(sink.musicFrames).isGreaterThan(48_000 * 3)
                 // The volume Music Assistant set is kept for the next start.
                 assertThat(store.load().volume).isEqualTo(40)
+            } finally {
+                speaker.stop("shutdown")
+            }
+        }
+    }
+
+    @Test
+    fun `music plays on until an announcement starts`(): Unit = runBlocking {
+        // Music Assistant keeps the next moments and replaces what it has sent for later.
+        SendspinServer("--play-seconds", "3", "--cut-after", "2", "--end", "--linger", "1").use { server ->
+            val sink = RealTimeSink()
+            // At full volume every sample keeps its number.
+            store.setVolume(100, muted = false)
+            val speaker = speaker(server, sink)
+            try {
+                speaker.start()
+                val cut = server.await("STREAM_CUT")
+                server.await("STREAM_ENDED")
+                // The new samples follow the last one before the cut, without a frame between them.
+                val runs = sink.runs()
+                val next = runs.indexOfFirst { it.counter == SendspinServer.field(cut, "next_frame").toInt() }
+                assertThat(next).isGreaterThan(0)
+                val last = runs[next - 1]
+                assertThat((last.counter + last.frames) and 0xffff).isEqualTo(SendspinServer.field(cut, "frame").toInt())
+                assertThat(runs[next].startFrame).isEqualTo(last.startFrame + last.frames)
+                assertThat(runs[next].epoch).isEqualTo(last.epoch)
             } finally {
                 speaker.stop("shutdown")
             }

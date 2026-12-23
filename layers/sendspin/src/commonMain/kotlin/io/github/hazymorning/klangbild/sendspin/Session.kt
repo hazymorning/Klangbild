@@ -90,8 +90,12 @@ class Session(
          */
         fun audio(timestampUs: Long, sendAheadUs: Long, bytes: ByteArray, offset: Int, length: Int, arrivalUs: Long)
 
-        /** The player's queued audio goes (a seek, another track). */
-        fun streamClear()
+        /**
+         * The player's queued audio goes (a seek, another track), or with [fromUs] only what is to
+         * play from that server time on (an announcement in the middle of a song): the rest plays
+         * on, and what comes next follows it.
+         */
+        fun streamClear(fromUs: Long?)
 
         /** The player's stream ended. */
         fun streamEnd()
@@ -106,8 +110,8 @@ class Session(
         /** A beat heard at server time [timestampUs], [downbeat] when it begins a bar. */
         fun beat(timestampUs: Long, downbeat: Boolean)
 
-        /** The visualizer's stream (beats) was cleared or ended. */
-        fun beatsCleared()
+        /** The visualizer's stream (beats) was cleared, with [fromUs] only from that server time on, or ended. */
+        fun beatsCleared(fromUs: Long?)
 
         /** Pairing finished: keep [record]. */
         fun paired(record: PairingRecord)
@@ -483,8 +487,9 @@ class Session(
 
     private fun streamClear(m: Message) {
         val targets = m.strings("roles")
-        if (playerStream && (targets == null || "player" in targets)) listener.streamClear()
-        if (beatStream && (targets == null || "visualizer" in targets)) listener.beatsCleared()
+        val from = m.long("from_timestamp")
+        if (playerStream && (targets == null || "player" in targets)) listener.streamClear(from)
+        if (beatStream && (targets == null || "visualizer" in targets)) listener.beatsCleared(from)
     }
 
     private fun streamEnd(m: Message) {
@@ -500,7 +505,7 @@ class Session(
         }
         if (beats && beatStream) {
             beatStream = false
-            listener.beatsCleared()
+            listener.beatsCleared(null)
         }
     }
 
