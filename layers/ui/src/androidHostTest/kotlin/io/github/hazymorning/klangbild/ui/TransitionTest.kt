@@ -10,6 +10,7 @@ import io.github.hazymorning.klangbild.Pictures
 import io.github.hazymorning.klangbild.art.SyntheticCover
 import io.github.hazymorning.klangbild.domain.PlayerStatus
 import io.github.hazymorning.klangbild.render.ScreenSpec
+import io.github.hazymorning.klangbild.render.StageGrid
 import org.junit.Rule
 import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
@@ -20,8 +21,9 @@ import kotlin.test.Test
 /**
  * Motion as a sequence of stills: the track change (the new artwork settles over the old,
  * its light morphs on the wall, the text follows line by line), the next song of the same
- * album (only the text changes), quick skips and a skip undone at once, the pause (the
- * artwork recedes and dims) and buffering.
+ * album (only the text changes), quick skips and a skip undone at once, the other view (the text
+ * leaves before it comes at its new place), the pause (the artwork recedes and dims) and
+ * buffering.
  */
 @Category(Pictures::class)
 @RunWith(AndroidJUnit4::class)
@@ -90,6 +92,15 @@ class TransitionTest {
         val b = Fixtures.stage(Fixtures.track(SyntheticCover.MIST), MDPI)
         val c = Fixtures.stage(Fixtures.track(SyntheticCover.SALT_WATER), MDPI)
         skips("undone", a, mapOf(1 to b, 4 to c, 6 to b))
+    }
+
+    @Test
+    fun otherView() {
+        // From the single cover to the cover edge to edge and back.
+        val track = Fixtures.track(SyntheticCover.NIGHT_DRIVE)
+        val single = Fixtures.stage(track, MDPI)
+        val edge = io.github.hazymorning.klangbild.app.StageData(track, Fixtures.scene(track, MDPI, kind = StageGrid.Kind.EDGE))
+        skips("view", single, mapOf(1 to edge, 13 to single))
     }
 
     private fun skips(name: String, from: io.github.hazymorning.klangbild.app.StageData, then: Map<Int, io.github.hazymorning.klangbild.app.StageData>) {

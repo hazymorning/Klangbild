@@ -3,9 +3,11 @@ package io.github.hazymorning.klangbild.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import assertk.assertThat
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import io.github.hazymorning.klangbild.app.FlowData
 import io.github.hazymorning.klangbild.app.FlowEntry
 import io.github.hazymorning.klangbild.app.UiState
@@ -13,8 +15,10 @@ import io.github.hazymorning.klangbild.art.SyntheticCover
 import io.github.hazymorning.klangbild.config.QueueDisplay
 import io.github.hazymorning.klangbild.domain.PlayerStatus
 import io.github.hazymorning.klangbild.domain.Screen
+import io.github.hazymorning.klangbild.domain.TrackInfo
 import io.github.hazymorning.klangbild.render.ScreenSpec
 import io.github.hazymorning.klangbild.render.StageGrid
+import io.github.hazymorning.klangbild.ui.stage.StageTexts
 import io.github.hazymorning.klangbild.ui.theme.AndroidGlyphs
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -26,7 +30,7 @@ import kotlin.test.Test
 /**
  * A stage still on screen after its song has ended keeps its own lines: while the next song's
  * scene is still being made, its time and its "Up next" stay its own, also when the player
- * reports the next song a moment before the screen changes to it.
+ * reports the next song a moment before the screen changes to it, and its text leaves with them.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -75,6 +79,37 @@ class OwnLinesTest {
         val after = compose.pixels()
         assertThat(changed(before, after)).isEqualTo(0)
     }
+
+    @Test
+    fun singleCoverLeavesWithItsNext() {
+        val stages = listOf(b, a, c).associateWith { Fixtures.stage(it, mdpi) }
+        leavesWithItsNext { song, next -> UiState(screen = Screen.Stage(song, PlayerStatus.PLAYING, next), stage = stages.getValue(song)) }
+    }
+
+    @Test
+    fun coverFlowLeavesWithItsNext() {
+        val songs = listOf(b, a, c)
+        val cards = songs.mapIndexed { i, song -> FlowEntry(i.toLong(), song, Fixtures.scene(song, mdpi, kind = StageGrid.Kind.FLOW)) }
+        leavesWithItsNext { song, next ->
+            UiState(screen = Screen.Stage(song, PlayerStatus.PLAYING, next), queue = QueueDisplay.FLOW, flow = FlowData(cards, songs.indexOf(song)))
+        }
+    }
+
+    /** B is skipped, and so is A while the change to it still runs, so their texts leave one right after the other. */
+    private fun leavesWithItsNext(playing: (song: TrackInfo, next: TrackInfo) -> UiState) {
+        var ui by mutableStateOf(playing(b, a))
+        compose.mainClock.autoAdvance = false
+        compose.setContent { KlangbildRoot(ui, mdpi, RootHooks(positionOf = { 60_000L }, now = { 0L }, glyphs = AndroidGlyphs)) }
+        compose.mainClock.advanceTimeUntil(3_000) { saysNext(a) }
+        ui = playing(a, c)
+        compose.mainClock.advanceTimeBy(300)
+        ui = playing(c, Fixtures.spiegel)
+        compose.mainClock.advanceTimeUntil(3_000) { saysNext(Fixtures.spiegel) }
+        assertThat(saysNext(a), name = "B's last line, as A leaves").isFalse()
+    }
+
+    private fun saysNext(song: TrackInfo) =
+        compose.onAllNodesWithText(checkNotNull(StageTexts.footer(song, Fixtures.texts)), substring = true).fetchSemanticsNodes().isNotEmpty()
 
     /** How many pixels of two frames differ visibly. */
     private fun changed(p: Pixels, q: Pixels): Int {

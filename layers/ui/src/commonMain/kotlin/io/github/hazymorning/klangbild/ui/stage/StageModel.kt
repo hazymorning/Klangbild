@@ -2,7 +2,7 @@ package io.github.hazymorning.klangbild.ui.stage
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
-import io.github.hazymorning.klangbild.domain.ArtistBio
+import io.github.hazymorning.klangbild.domain.About
 import io.github.hazymorning.klangbild.domain.Lyrics
 import io.github.hazymorning.klangbild.domain.MediaKind
 import io.github.hazymorning.klangbild.domain.PlayerStatus
@@ -32,6 +32,8 @@ internal class StageModel(
     val positionMs: () -> Long?,
     /** The status line at the top of the text column. */
     val statusLine: StatusLine,
+    /** Whether the track is a book or a podcast episode, which is long and in which someone speaks. */
+    val spoken: Boolean = false,
     /** The album's year, shown after its name. */
     val year: Int? = null,
     /** Whether the progress bar shows (the setting, or a key was just pressed). */
@@ -47,18 +49,20 @@ internal class StageModel(
     /** Where the progress bar starts in the track's time: the chapter's start. */
     val barStartMs: Long = 0L,
     /**
-     * The lyrics, while they fill the text column. The [footer] then names the track itself, and
-     * the progress bar shows only for a moment after a key ([barShown]).
+     * The track's words to read along with, a song's lyrics or an episode's transcript, while they
+     * fill the text column. The [footer] then names the track itself, and the progress bar shows only
+     * for a moment after a key ([barShown]).
      */
     val lyrics: Lyrics? = null,
     /**
-     * A few sentences about the artist, while they fill the text column. The [footer] then names
-     * the track itself, and the progress bar shows only for a moment after a key ([barShown]).
+     * A few sentences about the song's artist, the episode or the book, while they fill the text
+     * column. The [footer] then names the track itself, and beside an artist the progress bar
+     * shows only for a moment after a key ([barShown]).
      */
-    val bio: ArtistBio? = null,
+    val about: About? = null,
     /**
-     * The queue as a list in the text column, while it shows and neither the lyrics nor the
-     * artist's page fill the column. The track then stands at its top.
+     * The queue as a list in the text column, while it shows and no words fill the column. The
+     * track then stands at its top.
      */
     val queue: QueueModel? = null,
     /** Whether the player still reports this track. Once it reports the next one, its lyrics are over. */
@@ -83,12 +87,13 @@ internal data class StatusLine(val lead: String?, val clock: String?, val values
 /**
  * The line at the foot of the text column: the track's [place] in its queue ("3 of 45"), then
  * [text] after its [lead]. That is what comes next after "Up next" ("Spiegel im Spiegel · Arvo
- * Pärt"), the hint for the quick settings after the key it names, or beside the song's or the
- * artist's words the track itself, without a lead. When [text] doesn't fit, its [title] alone
- * takes its place, and without any text the place stands alone.
+ * Pärt"), the hint for the quick settings after the key it names, or beside words that fill the
+ * column the track itself, without a lead, a book or an episode with its chapter. When [text]
+ * doesn't fit, [short], what matters most of it, takes its place, and without any text the place
+ * stands alone.
  */
 @Immutable
-internal data class Footer(val place: String?, val lead: String?, val text: String?, val title: String? = null)
+internal data class Footer(val place: String?, val lead: String?, val text: String?, val short: String? = null)
 
 /** The stage's strings for the status line, the slot and the footer. */
 internal object StageTexts {

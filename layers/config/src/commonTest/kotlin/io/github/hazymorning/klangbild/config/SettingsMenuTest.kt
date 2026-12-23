@@ -127,6 +127,7 @@ class SettingsMenuTest {
             MenuContext(update = UpdateInfo("2026.10.5", "v2026.11.0", state = UpdateState.DOWNLOADING)),
             MenuContext(update = UpdateInfo("2026.10.5", "v2026.10.5", state = UpdateState.FAILED)),
             MenuContext(update = UpdateInfo("2026.10.24 (abc1234)")),
+            MenuContext(LinkState.CONNECTED, ma = MaLink.CONNECTED, transcriptsTooOld = true),
         )
         for (s in listOf(Settings(), configured, configured.copy(intensity = Intensity.OFF, volumeKeys = true), withMa, withMa.copy(playHere = PlayHere.OPEN), withMa.copy(playHere = PlayHere.ALWAYS), withLights, withValues, withRooms, withSensors)) {
             // The lines that are no stored setting: the connections, the sleep timer, the language
@@ -141,6 +142,8 @@ class SettingsMenuTest {
                 MenuEntry.LYRICS.takeIf { !s.hasMusicAssistant },
                 MenuEntry.LYRICS_DELAY.takeIf { !s.hasMusicAssistant },
                 MenuEntry.ARTIST_INFO.takeIf { !s.hasMusicAssistant },
+                MenuEntry.TRANSCRIPT.takeIf { !s.hasMusicAssistant },
+                MenuEntry.SPOKEN_INFO.takeIf { !s.hasMusicAssistant },
                 MenuEntry.SPEAKER.takeIf { !s.hasMusicAssistant },
                 MenuEntry.PLAY_HERE.takeIf { !s.hasMusicAssistant },
             )
@@ -339,8 +342,31 @@ class SettingsMenuTest {
         assertThat(SettingsMenu.value(MenuEntry.ARTIST_INFO, withMa, MenuContext(), TestTexts.english())).isEqualTo("Off")
         assertThat(SettingsMenu.rows(on, MenuContext(), de, MenuSection.INFO).map { it.entry }).containsExactly(
             MenuEntry.CLOCK, MenuEntry.PROGRESS_BAR, MenuEntry.NEXT, MenuEntry.TRACK_NUMBER, MenuEntry.ALBUM, MenuEntry.GROUP, MenuEntry.VOLUME, MenuEntry.VALUES,
-            MenuEntry.NOTIFICATIONS, MenuEntry.LYRICS, MenuEntry.LYRICS_DELAY, MenuEntry.ARTIST_INFO,
+            MenuEntry.NOTIFICATIONS, MenuEntry.LYRICS, MenuEntry.LYRICS_DELAY, MenuEntry.ARTIST_INFO, MenuEntry.TRANSCRIPT, MenuEntry.SPOKEN_INFO,
         )
+    }
+
+    @Test
+    fun `the transcript and the info about books and podcasts are settings of their own, off at first`() {
+        val withMa = configured.copy(maUrl = "http://192.168.1.5:8095", maToken = "t")
+        fun row(entry: MenuEntry, s: Settings, ctx: MenuContext = MenuContext()) = SettingsMenu.rows(s, ctx, de, MenuSection.INFO).first { it.entry == entry }
+        assertThat(row(MenuEntry.TRANSCRIPT, withMa).let { it.label to it.value }).isEqualTo("Podcast-Transkript" to "Aus")
+        assertThat(row(MenuEntry.SPOKEN_INFO, withMa).let { it.label to it.value }).isEqualTo("Buch- und Podcast-Info" to "Aus")
+        val transcript = SettingsMenu.step(MenuEntry.TRANSCRIPT, withMa, +1)!!
+        assertThat(transcript).isEqualTo(withMa.copy(transcript = true))
+        assertThat(row(MenuEntry.TRANSCRIPT, transcript).value).isEqualTo("An")
+        assertThat(SettingsMenu.step(MenuEntry.SPOKEN_INFO, withMa, +1)).isEqualTo(withMa.copy(spokenInfo = true))
+        // Both come from Music Assistant, and the setup is a press of OK away.
+        for (entry in listOf(MenuEntry.TRANSCRIPT, MenuEntry.SPOKEN_INFO)) {
+            assertThat(row(entry, configured).dimmed).isTrue()
+            assertThat(SettingsMenu.step(entry, configured, +1)).isNull()
+            assertThat(SettingsMenu.opensSetup(entry, configured)).isTrue()
+        }
+        // Switched on with a version that has no transcripts, it says so.
+        val tooOld = MenuContext(transcriptsTooOld = true)
+        assertThat(row(MenuEntry.TRANSCRIPT, transcript, tooOld).description).contains("2.11")
+        assertThat(row(MenuEntry.TRANSCRIPT, transcript).description).doesNotContain("2.11")
+        assertThat(row(MenuEntry.TRANSCRIPT, withMa, tooOld).description).doesNotContain("2.11")
     }
 
     @Test

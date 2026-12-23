@@ -102,7 +102,7 @@ object Fixtures : AppFixtures() {
                 place = null,
                 lead = t[Strings.stageNext],
                 text = chapter?.next ?: StageTexts.footer(next, t),
-                title = if (chapter?.next != null) null else StageTexts.footerTitle(next, t),
+                short = if (chapter?.next != null) null else StageTexts.footerTitle(next, t),
             ),
             statusLine = StatusLine(lead, "21:47"),
             chapter = chapter?.label,
@@ -164,13 +164,12 @@ object Fixtures : AppFixtures() {
     )!!
 
     /**
-     * The stage with a few sentences about the artist ([bio]) at [position] (ms), as the root
-     * builds it: the song itself where "Up next" stands, the progress bar only for a moment after a key ([peek]).
+     * The stage with a few sentences about the artist ([about]), as the root builds it: the song
+     * itself where "Up next" stands, the progress bar only for a moment after a key ([peek]).
      */
-    internal fun bioModel(
+    internal fun aboutModel(
         track: TrackInfo,
-        bio: io.github.hazymorning.klangbild.domain.ArtistBio,
-        position: () -> Long? = { 4_000L },
+        about: io.github.hazymorning.klangbild.domain.About,
         appearance: Appearance = Appearance.DARK,
         scene: ArtworkScene = scene(track, appearance = appearance),
         group: String? = "Wohnzimmer",
@@ -183,12 +182,12 @@ object Fixtures : AppFixtures() {
             text = TrackText.from(track, t[io.github.hazymorning.klangbild.text.Strings.artistsOthers]),
             status = PlayerStatus.PLAYING,
             durationMs = track.durationMs,
-            positionMs = position,
+            positionMs = { 4_000L },
             year = track.year,
             barShown = peek,
             footer = Footer(place = null, lead = null, StageTexts.footer(track, t), StageTexts.footerTitle(track, t)),
             statusLine = StatusLine(lead, "21:47"),
-            bio = bio,
+            about = about,
         )
     }
 

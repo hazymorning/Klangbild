@@ -125,7 +125,7 @@ class MenuControlTest {
         assertThat(state().rows.first().label).isEqualTo("Clock")
         // The list stops at the group's last line.
         repeat(20) { menu.move(+1) }
-        assertThat(state().rows[state().cursor].label).isEqualTo("Artist info")
+        assertThat(state().rows[state().cursor].label).isEqualTo("Book and podcast info")
         // Back: the groups again, on the group just left; back again closes the menu.
         assertThat(menu.back()).isTrue()
         assertThat(state().section).isNull()

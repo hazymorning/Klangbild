@@ -1055,6 +1055,73 @@ class HaSourceTest {
         }
     }
 
+    /** An episode of 40 minutes in Music Assistant's queue, its audio as [stream] describes it. */
+    private fun maEpisode(n: Int, stream: String) =
+        """{"queue_id":"q1","queue_item_id":"e$n","name":"Folge $n","duration":2400,"streamdetails":$stream,
+            "media_item":{"media_type":"podcast_episode","name":"Folge $n","uri":"feeds--1://podcast_episode/e$n","item_id":"e$n","provider":"feeds--1",
+              "duration":2400,"podcast":{"name":"Nachtgespräche"},
+              "metadata":{"has_transcript":true,"chapters":[{"position":1,"name":"Anfang","start":0.0},{"position":2,"name":"Das Kino","start":840.0}],
+                "description":"<p>Zwei Freunde gehen eine Nacht lang durch Essen und reden darüber, was von Folge $n bleibt.</p>"}}}"""
+
+    @Test
+    fun `an episode brings its description, and its transcript unless ads shift the times`() = runBlocking {
+        fun episode(n: Int) = """{"name":"Folge $n","media_item":{"media_type":"podcast_episode","name":"Folge $n"}}"""
+        player = """{"media_title":"Folge 1","media_artist":"Nachtgespräche","media_content_type":"podcast","media_duration":2400,
+            "media_content_id":"feeds--1://podcast_episode/e1","app_id":"music_assistant","mass_player_type":"player","active_queue":"q1"}"""
+        queueAnswer = { queueOf(episode(1), episode(2)) }
+        val opened = """{"duration":%s,"audio_format":{"codec_type":"mp3"}}"""
+        val notYet = """{"duration":2400,"audio_format":{"codec_type":"?"}}"""
+        var items = "[${maEpisode(1, notYet)},${maEpisode(2, "null")}]"
+        val ma = MockWebServer()
+        ma.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val command = Json.parseToJsonElement(request.body!!.utf8()).jsonObject["command"]!!.jsonPrimitive.content
+                maCommands += command
+                return MockResponse.Builder().body(
+                    when (command) {
+                        "player_queues/items" -> items
+                        "music/podcasts/podcast_episode_transcript" -> """["…",[{"start":2.0,"end":5.0,"text":"Guten Abend zusammen.","speaker":null}]]"""
+                        else -> "[]"
+                    },
+                ).build()
+            }
+        }
+        ma.start()
+        try {
+            val s = source(ma = MaClient(http, ma.url("/").toString().trimEnd('/'), "ma-token"), queue = fast.copy(refreshMs = 100L, settleMs = 100L))
+            s.start()
+            val first = withTimeout(5_000) { s.state.first { it.about != null } }
+            assertThat(first.about!!.key).isEqualTo(first.player!!.track!!.key)
+            assertThat(first.about!!.about!!.paragraphs.single().single()).endsWith("was von Folge 1 bleibt.")
+            // Music Assistant hasn't opened the audio yet, so nothing is known of the times.
+            withTimeout(5_000) { while (maCommands.count { it == "music/podcasts/podcast_episode_transcript" } < 2) delay(20) }
+            delay(200)
+            assertThat(s.state.value.lyrics).isNull()
+            // It has, and the audio is as long as the feed says.
+            items = "[${maEpisode(1, opened.format("2400.2"))},${maEpisode(2, "null")}]"
+            val known = withTimeout(5_000) { s.state.first { it.lyrics != null } }.lyrics!!
+            assertThat(known.lyrics!!.lines.single().text).isEqualTo("Guten Abend zusammen.")
+            // After a jump Music Assistant opens it anew: what is known of the words stays meanwhile.
+            items = "[${maEpisode(1, notYet)},${maEpisode(2, "null")}]"
+            delay(300)
+            assertThat(s.state.value.lyrics).isEqualTo(known)
+            // The next episode has ads in it: none of its times fit.
+            items = "[${maEpisode(2, opened.format("2520.7"))}]"
+            queueAnswer = { queueOf(episode(2), null) }
+            report("media_title" to "Folge 2", "media_content_id" to "feeds--1://podcast_episode/e2")
+            val second = withTimeout(5_000) { s.state.first { it.player?.track?.title == "Folge 2" && it.lyrics != null && it.about != null } }
+            assertThat(second.lyrics!!.key).isEqualTo(second.player!!.track!!.key)
+            assertThat(second.lyrics!!.lyrics).isNull()
+            assertThat(second.lyrics!!.tooOld).isFalse()
+            assertThat(second.about!!.about!!.paragraphs.single().single()).endsWith("was von Folge 2 bleibt.")
+            // Each was asked for once, although its queue was read again and again.
+            assertThat(maCommands.count { it == "music/podcasts/podcast_episode_transcript" }).isEqualTo(2)
+            s.stop()
+        } finally {
+            ma.close()
+        }
+    }
+
     @Test
     fun `without Music Assistant itself nothing is known of the words`() = runBlocking {
         player = """{"media_title":"Erstes Lied","media_artist":"A","media_content_id":"library://track/1","app_id":"music_assistant","mass_player_type":"player"}"""

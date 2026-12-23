@@ -17,6 +17,9 @@ class QuickMenuTest {
     private val de = TestTexts.german
     private val lights = Settings(roomLights = RoomLights(left = "light.left", center = null, right = null))
 
+    /** The same with [choice] for [item] in the text column. */
+    private fun QuickContext.with(item: QuickItem, choice: ColumnChoice) = copy(column = column + (item to choice))
+
     @Test
     fun `shuffle stands where the sleep timer stood, only where the player can shuffle`() {
         val rows = QuickMenu.rows(lights, QuickContext(music = true, favorite = FavoriteState.NONE, shuffle = false), de)
@@ -30,52 +33,67 @@ class QuickMenuTest {
 
     @Test
     fun `the song's words stand after the view, only with Music Assistant and a song`() {
-        val ctx = QuickContext(music = true, favorite = FavoriteState.NONE, shuffle = false, lyrics = ColumnChoice.ON)
+        val ctx = QuickContext(music = true, favorite = FavoriteState.NONE, shuffle = false, column = mapOf(QuickItem.LYRICS to ColumnChoice.ON))
         val rows = QuickMenu.rows(lights, ctx, de)
         assertThat(rows.map { it.item }).containsExactly(QuickItem.VIEW, QuickItem.LYRICS, QuickItem.FAVORITE, QuickItem.LIGHTS, QuickItem.SHUFFLE, QuickItem.SETTINGS, QuickItem.SCREEN)
         assertThat(rows[1].label).isEqualTo("Songtext")
         assertThat(rows[1].value).isEqualTo("An")
         assertThat(rows[1].muted).isFalse()
-        val off = QuickMenu.rows(lights, ctx.copy(lyrics = ColumnChoice.OFF), de)[1]
+        val off = QuickMenu.rows(lights, ctx.with(QuickItem.LYRICS, ColumnChoice.OFF), de)[1]
         assertThat(off.value).isEqualTo("Aus")
         assertThat(off.muted).isFalse()
         // On, but this song has no synced words: still On, said quietly (a word of its own read
         // like the words switched off).
-        val none = QuickMenu.rows(lights, ctx.copy(lyrics = ColumnChoice.NONE), de)[1]
+        val none = QuickMenu.rows(lights, ctx.with(QuickItem.LYRICS, ColumnChoice.NONE), de)[1]
         assertThat(none.value).isEqualTo("An")
         assertThat(none.muted).isTrue()
-        assertThat(QuickMenu.rows(lights, ctx.copy(lyrics = ColumnChoice.NONE), TestTexts.english())[1].value).isEqualTo("On")
+        assertThat(QuickMenu.rows(lights, ctx.with(QuickItem.LYRICS, ColumnChoice.NONE), TestTexts.english())[1].value).isEqualTo("On")
         // No other entry is ever quiet.
-        assertThat(QuickMenu.rows(lights, ctx.copy(lyrics = ColumnChoice.NONE), de).filter { it.muted }.map { it.item }).containsExactlyInAnyOrder(QuickItem.LYRICS)
+        assertThat(QuickMenu.rows(lights, ctx.with(QuickItem.LYRICS, ColumnChoice.NONE), de).filter { it.muted }.map { it.item }).containsExactlyInAnyOrder(QuickItem.LYRICS)
         // Its place is as wide as any of its values.
         assertThat(rows[1].values).containsExactlyInAnyOrder("An", "Aus")
         // Without Music Assistant, or without a song: no entry.
-        assertThat(QuickMenu.rows(lights, ctx.copy(lyrics = null), de).map { it.item }).doesNotContain(QuickItem.LYRICS)
+        assertThat(QuickMenu.rows(lights, ctx.copy(column = emptyMap()), de).map { it.item }).doesNotContain(QuickItem.LYRICS)
         assertThat(QuickMenu.rows(lights, ctx, TestTexts.english())[1].label).isEqualTo("Lyrics")
     }
 
     @Test
     fun `the artist info stands after the song's words, only with Music Assistant and a song`() {
-        val ctx = QuickContext(music = true, favorite = FavoriteState.NONE, shuffle = false, lyrics = ColumnChoice.ON, artist = ColumnChoice.ON)
+        val ctx = QuickContext(music = true, favorite = FavoriteState.NONE, shuffle = false, column = mapOf(QuickItem.LYRICS to ColumnChoice.ON, QuickItem.ARTIST to ColumnChoice.ON))
         val rows = QuickMenu.rows(lights, ctx, de)
         assertThat(rows.map { it.item }).containsExactly(
             QuickItem.VIEW, QuickItem.LYRICS, QuickItem.ARTIST, QuickItem.FAVORITE, QuickItem.LIGHTS, QuickItem.SHUFFLE, QuickItem.SETTINGS, QuickItem.SCREEN,
         )
         assertThat(rows[2].label).isEqualTo("Künstlerinfo")
         assertThat(rows[2].value).isEqualTo("An")
-        assertThat(QuickMenu.rows(lights, ctx.copy(artist = ColumnChoice.OFF), de)[2].value).isEqualTo("Aus")
+        assertThat(QuickMenu.rows(lights, ctx.with(QuickItem.ARTIST, ColumnChoice.OFF), de)[2].value).isEqualTo("Aus")
         // On, but Music Assistant knows nothing about this artist: still On, said quietly.
-        val none = QuickMenu.rows(lights, ctx.copy(artist = ColumnChoice.NONE), de)[2]
+        val none = QuickMenu.rows(lights, ctx.with(QuickItem.ARTIST, ColumnChoice.NONE), de)[2]
         assertThat(none.value).isEqualTo("An")
         assertThat(none.muted).isTrue()
         assertThat(rows[2].values).containsExactlyInAnyOrder("An", "Aus")
-        assertThat(QuickMenu.rows(lights, ctx.copy(artist = null), de).map { it.item }).doesNotContain(QuickItem.ARTIST)
+        assertThat(QuickMenu.rows(lights, ctx.copy(column = ctx.column - QuickItem.ARTIST), de).map { it.item }).doesNotContain(QuickItem.ARTIST)
         assertThat(QuickMenu.rows(lights, ctx, TestTexts.english())[2].label).isEqualTo("Artist info")
     }
 
     @Test
+    fun `an episode's transcript and the info about an episode or a book stand there, only where there are any`() {
+        val episode = QuickContext(music = true, column = mapOf(QuickItem.TRANSCRIPT to ColumnChoice.OFF, QuickItem.PODCAST_INFO to ColumnChoice.ON))
+        val rows = QuickMenu.rows(lights, episode, de)
+        assertThat(rows.map { it.item }).containsExactly(
+            QuickItem.VIEW, QuickItem.TRANSCRIPT, QuickItem.PODCAST_INFO, QuickItem.LIGHTS, QuickItem.SETTINGS, QuickItem.SCREEN,
+        )
+        assertThat(rows.slice(1..2).map { it.label to it.value }).containsExactly("Transkript" to "Aus", "Podcast-Info" to "An")
+        assertThat(rows[1].values).containsExactlyInAnyOrder("An", "Aus")
+        val book = QuickMenu.rows(lights, QuickContext(music = true, column = mapOf(QuickItem.BOOK_INFO to ColumnChoice.OFF)), de)
+        assertThat(book.map { it.item }).containsExactly(QuickItem.VIEW, QuickItem.BOOK_INFO, QuickItem.LIGHTS, QuickItem.SETTINGS, QuickItem.SCREEN)
+        assertThat(book[1].label to book[1].value).isEqualTo("Hörbuchinfo" to "Aus")
+        assertThat(QuickMenu.rows(lights, episode, TestTexts.english()).slice(1..2).map { it.label }).containsExactly("Transcript", "Podcast info")
+    }
+
+    @Test
     fun `the party code stands with what the screen shows, only while a party plays here`() {
-        val ctx = QuickContext(music = true, favorite = FavoriteState.NONE, shuffle = false, lyrics = ColumnChoice.OFF, party = false)
+        val ctx = QuickContext(music = true, favorite = FavoriteState.NONE, shuffle = false, column = mapOf(QuickItem.LYRICS to ColumnChoice.OFF), party = false)
         val rows = QuickMenu.rows(lights, ctx, de)
         assertThat(rows.map { it.item }).containsExactly(
             QuickItem.VIEW, QuickItem.LYRICS, QuickItem.PARTY, QuickItem.FAVORITE, QuickItem.LIGHTS, QuickItem.SHUFFLE, QuickItem.SETTINGS, QuickItem.SCREEN,

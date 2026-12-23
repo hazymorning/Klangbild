@@ -46,6 +46,8 @@ class SettingsStore(private val store: ValueStore, private val secrets: SecretBo
         val formerView = stringKey("view")
         val lyrics = booleanKey("lyrics")
         val artistInfo = booleanKey("artist_info")
+        val transcript = booleanKey("transcript")
+        val spokenInfo = booleanKey("spoken_info")
         val lyricsGroupDelay = intKey("lyrics_group_delay_ms")
         val maUrl = stringKey("ma_url")
         val maToken = stringKey("ma_token")
@@ -157,6 +159,8 @@ class SettingsStore(private val store: ValueStore, private val secrets: SecretBo
             queue = storedQueue(p).takeIf { it != QueueDisplay.FLOW } ?: defaults.queue,
             lyrics = p[Keys.lyrics] ?: defaults.lyrics,
             artistInfo = p[Keys.artistInfo] ?: defaults.artistInfo,
+            transcript = p[Keys.transcript] ?: defaults.transcript,
+            spokenInfo = p[Keys.spokenInfo] ?: defaults.spokenInfo,
             lyricsGroupDelayMs = p[Keys.lyricsGroupDelay]?.takeIf { it in Settings.LYRICS_GROUP_DELAYS_MS } ?: defaults.lyricsGroupDelayMs,
             maUrl = p[Keys.maUrl],
             maToken = p[Keys.maToken]?.let(secrets::open),
@@ -214,6 +218,8 @@ class SettingsStore(private val store: ValueStore, private val secrets: SecretBo
         p.remove(Keys.formerView)
         p[Keys.lyrics] = s.lyrics
         p[Keys.artistInfo] = s.artistInfo
+        p[Keys.transcript] = s.transcript
+        p[Keys.spokenInfo] = s.spokenInfo
         p[Keys.lyricsGroupDelay] = s.lyricsGroupDelayMs
         putOrRemove(Keys.maUrl, s.maUrl)
         putSecret(Keys.maToken, s.maToken)

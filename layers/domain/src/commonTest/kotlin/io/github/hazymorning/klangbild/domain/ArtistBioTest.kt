@@ -2,11 +2,10 @@ package io.github.hazymorning.klangbild.domain
 
 import assertk.assertThat
 import assertk.assertions.containsExactly
-import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
 import kotlin.test.Test
 
-/** A bio as Music Assistant keeps it, made fit for the screen: without pronunciations, in whole sentences, and paced. */
+/** A bio as Music Assistant keeps it, made fit for the screen: without pronunciations and in whole sentences. */
 class ArtistBioTest {
     private fun sentences(text: String) = ArtistBio.of(text)!!.paragraphs
 
@@ -69,23 +68,5 @@ class ArtistBioTest {
             .containsExactly("Kraftwerk ist eine Band aus Düsseldorf.")
         assertThat(sentences("Sigur Rós (Aussprache: [ˈsɪːɣʏr ˈrouːs]) ist eine Band aus Reykjavík.").single())
             .containsExactly("Sigur Rós ist eine Band aus Reykjavík.")
-    }
-
-    @Test
-    fun `a page stands long enough to be read, and the pages follow the song round`() {
-        assertThat(BioPacing.durationMs(0)).isEqualTo(BioPacing.MIN_MS)
-        assertThat(BioPacing.durationMs(300)).isEqualTo(BioPacing.START_MS + 300 * BioPacing.MS_PER_CHAR)
-        assertThat(BioPacing.durationMs(10_000)).isEqualTo(BioPacing.MAX_MS)
-        val pages = intArrayOf(300, 300, 100)
-        val first = BioPacing.durationMs(300)
-        assertThat(BioPacing.pageAt(null, pages)).isEqualTo(0)
-        assertThat(BioPacing.pageAt(0, pages)).isEqualTo(0)
-        assertThat(BioPacing.pageAt(first - 1, pages)).isEqualTo(0)
-        assertThat(BioPacing.pageAt(first, pages)).isEqualTo(1)
-        assertThat(BioPacing.pageAt(2 * first, pages)).isEqualTo(2)
-        // Once all have stood, the first comes again.
-        assertThat(BioPacing.pageAt(2 * first + BioPacing.MIN_MS, pages)).isEqualTo(0)
-        // A single page stands throughout.
-        assertThat(BioPacing.pageAt(10 * 60_000L, intArrayOf(500))).isEqualTo(0)
     }
 }

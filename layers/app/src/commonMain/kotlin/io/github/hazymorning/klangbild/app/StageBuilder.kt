@@ -5,13 +5,13 @@ import io.github.hazymorning.klangbild.config.Settings
 import io.github.hazymorning.klangbild.config.StageView
 import io.github.hazymorning.klangbild.data.ArtworkLoader
 import io.github.hazymorning.klangbild.data.Log
-import io.github.hazymorning.klangbild.domain.ArtistBio
+import io.github.hazymorning.klangbild.domain.About
 import io.github.hazymorning.klangbild.domain.CoverStrip
+import io.github.hazymorning.klangbild.domain.KnownAbout
+import io.github.hazymorning.klangbild.domain.KnownLyrics
 import io.github.hazymorning.klangbild.domain.Lyrics
 import io.github.hazymorning.klangbild.domain.MediaKind
 import io.github.hazymorning.klangbild.domain.Screen
-import io.github.hazymorning.klangbild.domain.SongBio
-import io.github.hazymorning.klangbild.domain.SongLyrics
 import io.github.hazymorning.klangbild.domain.SourceState
 import io.github.hazymorning.klangbild.domain.Strip
 import io.github.hazymorning.klangbild.domain.TrackInfo
@@ -38,9 +38,9 @@ internal class StageBuilder(
     private val thumbs = Thumbs(scope, artwork, log, now)
     private val strip = CoverStrip()
 
-    /** What was last known of the words of the song on stage: it stays while a moment between two songs says nothing. */
-    private var lastLyrics: SongLyrics? = null
-    private var lastBio: SongBio? = null
+    /** What was last known of the words of the track on stage and about it: it stays while a moment between two tracks says nothing. */
+    private var lastLyrics: KnownLyrics? = null
+    private var lastAbout: KnownAbout? = null
 
     /** Builds for a screen of [spec] from now on. */
     fun screen(spec: ScreenSpec) {
@@ -58,7 +58,7 @@ internal class StageBuilder(
     fun newSource() {
         strip.clear()
         lastLyrics = null
-        lastBio = null
+        lastAbout = null
     }
 
     /** Lets go of decoded covers and scenes. */
@@ -101,41 +101,57 @@ internal class StageBuilder(
      */
     fun build(ui: UiState, s: Settings, stage: Screen.Stage, look: Look, shown: StageData?): UiState {
         val lyrics = lyricsFor(s, ui.source, stage.track)
-        val bio = bioFor(s, ui.source, stage.track, lyrics)
+        val about = aboutFor(s, ui.source, stage.track, lyrics)
         val strip = cards?.takeIf { flowing && it.middle.track == stage.track }
         return if (strip != null) {
-            showFlow(ui, stage, strip, look, lyrics, bio)
+            showFlow(ui, stage, strip, look, lyrics, about)
         } else {
-            showStage(ui, stage, look, lyrics, bio, queueFor(s, ui.source, stage.track, taken = lyrics != null || bio != null, shown))
+            showStage(ui, stage, look, lyrics, about, queueFor(s, ui.source, stage.track, taken = lyrics != null || about != null, shown))
         }
     }
 
-    /** The lyrics for [track] in the text column. With Lyrics on, Music Assistant's synced lyrics for a song with a known duration. */
+    /**
+     * The words of [track] in the text column, which follow it, so its duration must be known:
+     * with Lyrics on, a song's synced lyrics, and with Podcast transcript on, an episode's transcript.
+     */
     private fun lyricsFor(s: Settings, src: SourceState, track: TrackInfo): Lyrics? {
         src.lyrics?.let { lastLyrics = it }
-        if (!s.lyrics || track.kind != MediaKind.MUSIC || track.durationMs == null) return null
+        val on = when (track.kind) {
+            MediaKind.MUSIC -> s.lyrics
+            MediaKind.PODCAST -> s.transcript
+            MediaKind.AUDIOBOOK, MediaKind.RADIO -> false
+        }
+        if (!on || track.durationMs == null) return null
         return lastLyrics?.takeIf { it.key == track.key }?.lyrics
     }
 
     /**
-     * A few sentences about the artist of [track] in the text column. With Artist info on, what
-     * Music Assistant knows about the artist of a song, unless its [lyrics] take the column.
+     * A few sentences about [track] in the text column, unless its [lyrics] take it: with Artist
+     * info on, about a song's artist, and with Book and podcast info on, about the book or the
+     * episode. While it isn't known yet whether an episode has a transcript that will take the
+     * column, nothing comes before it.
      */
-    private fun bioFor(s: Settings, src: SourceState, track: TrackInfo, lyrics: Lyrics?): ArtistBio? {
-        src.bio?.let { lastBio = it }
-        if (!s.artistInfo || lyrics != null || track.kind != MediaKind.MUSIC) return null
-        return lastBio?.takeIf { it.key == track.key }?.bio
+    private fun aboutFor(s: Settings, src: SourceState, track: TrackInfo, lyrics: Lyrics?): About? {
+        src.about?.let { lastAbout = it }
+        val on = when (track.kind) {
+            MediaKind.MUSIC -> s.artistInfo
+            MediaKind.PODCAST -> s.spokenInfo && (!s.transcript || lastLyrics?.key == track.key)
+            MediaKind.AUDIOBOOK -> s.spokenInfo
+            MediaKind.RADIO -> false
+        }
+        if (!on || lyrics != null) return null
+        return lastAbout?.takeIf { it.key == track.key }?.about
     }
 
     /**
      * The queue as a list beside the cover for [track], with Queue on List: what Music Assistant's
      * queue says comes after it, while the song plays and no words take the column ([taken]: the
-     * lyrics or the artist's). A song only
-     * (a station or spoken word keeps its own last line), and only with something to come. The
-     * small covers its rows have so far come with it. A song the player no longer reports keeps
-     * the list it had ([shown]), and so does a song whose queue is being read again. A song the
-     * list announced plays a moment before its own queue is read: meanwhile the list before
-     * moves up by one, so the rows that stay glide up with the song and nothing comes twice.
+     * lyrics or those about its artist). A song only (a station or spoken word keeps its own last
+     * line), and only with something to come. The small covers its rows have so far come with it.
+     * A song the player no longer reports keeps the list it had ([shown]), and so does a song
+     * whose queue is being read again. A song the list announced plays a moment before its own
+     * queue is read: meanwhile the list before moves up by one, so the rows that stay glide up
+     * with the song and nothing comes twice.
      */
     private fun queueFor(s: Settings, src: SourceState, track: TrackInfo, taken: Boolean, shown: StageData?): QueueList? {
         if (s.shownQueue != QueueDisplay.LIST || taken || track.kind != MediaKind.MUSIC) return null
@@ -154,7 +170,7 @@ internal class StageBuilder(
      * asked for after the song's own picture and made one at a time, so they never hold it up: a
      * row whose small cover is still on its way shows without it, and it comes in where it stands.
      */
-    private fun showStage(ui: UiState, stage: Screen.Stage, look: Look, lyrics: Lyrics?, bio: ArtistBio?, list: QueueList?): UiState {
+    private fun showStage(ui: UiState, stage: Screen.Stage, look: Look, lyrics: Lyrics?, about: About?, list: QueueList?): UiState {
         scenes.retain(setOfNotNull(stage.track.sceneKey, stage.next?.sceneKey))
         val rows = list?.upNext?.rows.orEmpty().map { it.track }
         thumbs.retain(rows)
@@ -165,9 +181,9 @@ internal class StageBuilder(
         for (track in rows) thumbs.prepare(track) { changed() }
         if (scene == null) return ui
         val shown = ui.stage
-        if (shown?.track == stage.track && shown.scene === scene && shown.lyrics === lyrics && shown.bio === bio && shown.queue == list && ui.flow == null) return ui
+        if (shown?.track == stage.track && shown.scene === scene && shown.lyrics === lyrics && shown.about == about && shown.queue == list && ui.flow == null) return ui
         // Cover Flow, if it showed before, goes now.
-        return ui.copy(stage = StageData(stage.track, scene, lyrics, list, bio), flow = null)
+        return ui.copy(stage = StageData(stage.track, scene, lyrics, list, about), flow = null)
     }
 
     /**
@@ -181,7 +197,7 @@ internal class StageBuilder(
      * changes (light to dark), the whole strip changes at once, as soon as every card it shows is
      * ready.
      */
-    private fun showFlow(ui: UiState, stage: Screen.Stage, s: Strip, look: Look, lyrics: Lyrics?, bio: ArtistBio?): UiState {
+    private fun showFlow(ui: UiState, stage: Screen.Stage, s: Strip, look: Look, lyrics: Lyrics?, about: About?): UiState {
         scenes.retain(s.cards.map { it.track.sceneKey }.toSet() + s.beyond.map { it.sceneKey } + setOfNotNull(stage.next?.sceneKey))
         val order = listOf(s.current) + (s.current + 1 until s.cards.size) + (s.current - 1 downTo 0)
         for (i in order) scenes.prepare(s.cards[i].track, look) { changed() }
@@ -202,7 +218,7 @@ internal class StageBuilder(
             val scene = scenes.ready(c.track, look) ?: shown[c.id]?.scene?.takeIf { !newWall && it.layout == middle.layout }
             scene?.let { FlowEntry(c.id, c.track, it) }
         }
-        val flow = FlowData(entries, entries.indexOfFirst { it.id == s.middle.id }, lyrics, bio)
+        val flow = FlowData(entries, entries.indexOfFirst { it.id == s.middle.id }, lyrics, about)
         if (flow == ui.flow && ui.stage == null) return ui
         // The single cover, if it showed before, goes now.
         return ui.copy(flow = flow, stage = null)

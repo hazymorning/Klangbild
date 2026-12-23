@@ -74,9 +74,11 @@ enum class MenuEntry(val section: MenuSection, val label: StringId?, internal va
     VALUES(MenuSection.INFO, Strings.entryValues, Needs(Prerequisite.VALUES, Strings.setUp, Strings.aboutValuesSetUp)),
     NOTIFICATIONS(MenuSection.INFO, Strings.entryNotifications),
     LYRICS(MenuSection.INFO, Strings.entryLyrics, Needs(Prerequisite.MUSIC_ASSISTANT, Strings.needsMusicAssistant, Strings.aboutLyricsSetUp)),
-    // "Needs Music Assistant" would not fit beside these two labels in German.
+    // "Needs Music Assistant" would not fit beside these labels in German.
     LYRICS_DELAY(MenuSection.INFO, Strings.entryLyricsDelay, Needs(Prerequisite.MUSIC_ASSISTANT, Strings.setUp, Strings.aboutLyricsSetUp)),
     ARTIST_INFO(MenuSection.INFO, Strings.entryArtistInfo, Needs(Prerequisite.MUSIC_ASSISTANT, Strings.setUp, Strings.aboutArtistInfoSetUp)),
+    TRANSCRIPT(MenuSection.INFO, Strings.entryTranscript, Needs(Prerequisite.MUSIC_ASSISTANT, Strings.setUp, Strings.aboutTranscriptSetUp)),
+    SPOKEN_INFO(MenuSection.INFO, Strings.entrySpokenInfo, Needs(Prerequisite.MUSIC_ASSISTANT, Strings.setUp, Strings.aboutSpokenInfoSetUp)),
     BRIGHTNESS(MenuSection.LIGHTS, Strings.entryBrightness, Needs(Prerequisite.LIGHTS, Strings.setUp, Strings.aboutLightsSetUp)),
     OFF_LIGHTS(MenuSection.LIGHTS, Strings.entryOffLights, Needs(Prerequisite.LIGHTS, Strings.setUp, Strings.aboutLightsSetUp)),
     REMOTE(MenuSection.REMOTE, Strings.entryRemote),
@@ -100,8 +102,9 @@ enum class MenuEntry(val section: MenuSection, val label: StringId?, internal va
 /**
  * What the menu needs to know besides the settings: the connections and the wall as they are
  * now, the sleep timer ([sleep], pausing at [sleepAt]), what kind of thing plays, the language
- * chosen, how this TV stands as a speaker ([speaker]), Klangbild's own new versions, and whether
- * Home Assistant let this TV sign up for notifications.
+ * chosen, how this TV stands as a speaker ([speaker]), Klangbild's own new versions, whether Home
+ * Assistant let this TV sign up for notifications, and whether Music Assistant is too old for
+ * transcripts.
  */
 data class MenuContext(
     val link: LinkState? = null,
@@ -117,6 +120,8 @@ data class MenuContext(
     val update: UpdateInfo = UpdateInfo(),
     /** Home Assistant didn't take this TV's registration for notifications. */
     val notifyFailed: Boolean = false,
+    /** Music Assistant is too old to have transcripts, as the podcast episode that plays shows. */
+    val transcriptsTooOld: Boolean = false,
 )
 
 /**
@@ -175,9 +180,9 @@ object SettingsMenu {
         MenuRow(e, label(e, t), value(e, s, ctx, t), description(e, s, ctx, t), level(e, s), dimmed = needsSetup(e, s))
 
     /**
-     * Whether [e] cannot work until something is set up on the phone ([MenuEntry.needs]): lyrics
-     * and playing here without Music Assistant, the lights, the values, the other rooms and the
-     * presence sensors while none are chosen. OK opens the setup.
+     * Whether [e] cannot work until something is set up on the phone ([MenuEntry.needs]): the words
+     * beside the cover and playing here without Music Assistant, the lights, the values, the other
+     * rooms and the presence sensors while none are chosen. OK opens the setup.
      */
     fun needsSetup(e: MenuEntry, s: Settings): Boolean = missing(e, s) != null
 
@@ -254,6 +259,8 @@ object SettingsMenu {
             else -> t.format(Strings.lyricsDelayLater, seconds(s.lyricsGroupDelayMs, t))
         }
         MenuEntry.ARTIST_INFO -> onOff(s.artistInfo, t)
+        MenuEntry.TRANSCRIPT -> onOff(s.transcript, t)
+        MenuEntry.SPOKEN_INFO -> onOff(s.spokenInfo, t)
         MenuEntry.BACKGROUND -> t[if (s.background == BackgroundMode.COVER) Strings.backgroundCover else Strings.backgroundPlain]
         MenuEntry.MOTION -> t[
             when (s.motion) {
@@ -402,6 +409,14 @@ object SettingsMenu {
                 else -> Strings.aboutArtistInfoOff
             },
         ]
+        MenuEntry.TRANSCRIPT -> t[
+            when {
+                !s.transcript -> Strings.aboutTranscriptOff
+                ctx.transcriptsTooOld -> Strings.aboutTranscriptTooOld
+                else -> Strings.aboutTranscriptOn
+            },
+        ]
+        MenuEntry.SPOKEN_INFO -> t[if (s.spokenInfo) Strings.aboutSpokenInfoOn else Strings.aboutSpokenInfoOff]
         MenuEntry.LYRICS_DELAY -> when {
             s.lyricsGroupDelayMs == 0 -> t[Strings.aboutLyricsDelayOff]
             else -> t.format(Strings.aboutLyricsDelayOn, seconds(s.lyricsGroupDelayMs, t))
@@ -570,6 +585,8 @@ object SettingsMenu {
         MenuEntry.NOTIFICATIONS -> s.copy(notifications = !s.notifications)
         MenuEntry.LYRICS -> s.copy(lyrics = !s.lyrics)
         MenuEntry.ARTIST_INFO -> s.copy(artistInfo = !s.artistInfo)
+        MenuEntry.TRANSCRIPT -> s.copy(transcript = !s.transcript)
+        MenuEntry.SPOKEN_INFO -> s.copy(spokenInfo = !s.spokenInfo)
         MenuEntry.LYRICS_DELAY -> s.copy(lyricsGroupDelayMs = Settings.LYRICS_GROUP_DELAYS_MS.step(s.lyricsGroupDelayMs, direction, wrap))
         // "This TV" turns playing here on; leaving it goes back to the speaker followed before.
         MenuEntry.SPEAKER -> when {
