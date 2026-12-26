@@ -90,6 +90,22 @@ object MaQueue {
     }
 
     /**
+     * Whether [queue] (`player_queues/get`, or Home Assistant's `get_queue`, which uses the same
+     * names) says what comes next. Music Assistant names the next item anew only when the player
+     * reports, so right after a skip it is still the item that plays now. An item only follows
+     * itself when it repeats, or when the queue does and holds nothing else.
+     */
+    fun nextKnown(queue: JsonObject): Boolean {
+        val next = (queue["next_item"] as? JsonObject)?.string("queue_item_id") ?: return true
+        if (next != (queue["current_item"] as? JsonObject)?.string("queue_item_id")) return true
+        return when (queue.string("repeat_mode")) {
+            "one" -> true
+            "all" -> queue.int("items") == 1
+            else -> false
+        }
+    }
+
+    /**
      * Where [queue] (`player_queues/get`) stands in its current item: its elapsed time, in its
      * own time to the fraction of a second, as it was at a moment of Music Assistant's clock;
      * null when it does not say.

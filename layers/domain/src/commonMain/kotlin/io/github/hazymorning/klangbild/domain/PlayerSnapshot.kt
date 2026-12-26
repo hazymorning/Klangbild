@@ -73,6 +73,8 @@ data class SpeakerGroup(
 data class QueueInfo(
     val current: TrackInfo?,
     val next: TrackInfo?,
+    /** False right after a skip, while Music Assistant still names the item that plays as the next one: [next] leaves it out. */
+    val nextKnown: Boolean = true,
     /**
      * Name of the queue the speaker plays from: its own, or that of a group player it
      * plays in, whose members do not list each other in `group_members`.

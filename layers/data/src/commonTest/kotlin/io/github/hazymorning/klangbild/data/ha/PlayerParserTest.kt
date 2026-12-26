@@ -143,6 +143,28 @@ class PlayerParserTest {
     }
 
     @Test
+    fun `the item that plays is not taken for the next one, unless it repeats`() {
+        fun queue(next: String, repeat: String, items: Int = 3) = PlayerParser.queue(
+            obj(
+                """{"media_player.wz":{"items":$items,"repeat_mode":"$repeat","current_item":{"queue_item_id":"a","name":"Eins"},
+                  "next_item":{"queue_item_id":"$next","name":"Eins"}}}""",
+            ),
+            "media_player.wz",
+            base,
+        )!!
+        // Right after a skip Music Assistant still names the old next item, which plays now.
+        for (q in listOf(queue("a", "off"), queue("a", "all"))) {
+            assertThat(q.nextKnown).isFalse()
+            assertThat(q.next).isNull()
+        }
+        // The same song does follow as another item, when it repeats, and alone in a queue that repeats.
+        for (q in listOf(queue("b", "off"), queue("a", "one"), queue("a", "all", items = 1))) {
+            assertThat(q.nextKnown).isTrue()
+            assertThat(q.next!!.title).isEqualTo("Eins")
+        }
+    }
+
+    @Test
     fun `a music assistant group player is recognized`() {
         val group = PlayerParser.player(
             entity("playing", """{"media_title":"X","mass_player_type":"group","group_members":["media_player.kueche","media_player.bad"]}"""),

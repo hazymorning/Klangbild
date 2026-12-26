@@ -687,13 +687,13 @@ class HaSourceTest {
         """{"media_title":"$title","media_artist":"A","media_album_name":"Platte","app_id":"music_assistant","mass_player_type":"player",
             "entity_picture":"/api/media_player_proxy/media_player.wz?token=t1&cache=$picture"}"""
 
-    /** A queue item as Home Assistant's `get_queue` gives it: the song's own picture and the album's year. */
+    /** A queue item as Home Assistant's `get_queue` gives it: its id, the song's own picture and the album's year. */
     private fun item(title: String, picture: String) =
-        """{"name":"$title","media_item":{"media_type":"track","name":"$title","artists":[{"name":"A"}],
+        """{"queue_item_id":"$picture","name":"$title","media_item":{"media_type":"track","name":"$title","artists":[{"name":"A"}],
             "image":"https://cdn.example/$picture.jpg","album":{"name":"Platte","year":2024}}}"""
 
     private fun queueOf(current: String, next: String?) =
-        """{"media_player.wz":{"queue_id":"q1","current_index":0,"current_item":$current,"next_item":${next ?: "null"}}}"""
+        """{"media_player.wz":{"queue_id":"q1","current_index":0,"repeat_mode":"off","current_item":$current,"next_item":${next ?: "null"}}}"""
 
     @Test
     fun `where the song stands in its queue comes with Home Assistant's queue`() = runBlocking {
@@ -862,15 +862,33 @@ class HaSourceTest {
         s.stop()
     }
 
+    @Test
+    fun `after a skip nothing is named as next until the queue says what follows the new song`() = runBlocking {
+        player = maPlayer("Erstes Lied", "c1")
+        queueAnswer = { queueOf(item("Erstes Lied", "erstes"), item("Zweites Lied", "zweites")) }
+        val s = source(queue = fast.copy(settleMs = 100L, refreshMs = 100L))
+        s.start()
+        withTimeout(5_000) { s.state.first { it.next?.title == "Zweites Lied" } }
+        // The song skipped to plays, and Music Assistant still names it as the next one until the player reports.
+        queueAnswer = { queueOf(item("Zweites Lied", "zweites"), item("Zweites Lied", "zweites")) }
+        play("Zweites Lied")
+        val skipped = withTimeout(5_000) { s.state.first { it.player?.track?.title == "Zweites Lied" && it.queueKnown } }
+        assertThat(skipped.next).isNull()
+        queueAnswer = { queueOf(item("Zweites Lied", "zweites"), item("Drittes Lied", "drittes")) }
+        val settled = withTimeout(5_000) { s.state.first { it.next != null } }
+        assertThat(settled.next?.title).isEqualTo("Drittes Lied")
+        s.stop()
+    }
+
     /** A song of Music Assistant's own queue (`player_queues/items`, `player_queues/get`), its id after its title. */
     private fun maItem(title: String) =
         """{"queue_id":"q1","queue_item_id":"${title.lowercase().replace(' ', '-')}","name":"$title","duration":200,
             "media_item":{"media_type":"track","name":"$title","artists":[{"name":"A"}]}}"""
 
-    /** Music Assistant's own queue as it stands now (`player_queues/get`): the first of [titles] plays. */
-    private fun maQueue(titles: List<String>) =
-        """{"queue_id":"q1","current_index":0,"items":${titles.size},"current_item":${maItem(titles[0])},
-            "next_item":${titles.getOrNull(1)?.let(::maItem) ?: "null"}}"""
+    /** Music Assistant's own queue as it stands now (`player_queues/get`): the first of [titles] plays, and it names [next] as the next one. */
+    private fun maQueue(titles: List<String>, next: String? = titles.getOrNull(1)) =
+        """{"queue_id":"q1","current_index":0,"items":${titles.size},"repeat_mode":"off","current_item":${maItem(titles[0])},
+            "next_item":${next?.let(::maItem) ?: "null"}}"""
 
     @Test
     fun `a queue changed while the song plays names its new next song from Music Assistant itself`() = runBlocking {
@@ -920,8 +938,8 @@ class HaSourceTest {
         }
     }
 
-    /** Music Assistant itself, answering with its queue of [titles] while [answering]. */
-    private fun maServer(titles: () -> List<String>, answering: () -> Boolean = { true }) = MockWebServer().apply {
+    /** Music Assistant itself, answering with its queue of [titles] while [answering]; it names [next] as the next one. */
+    private fun maServer(titles: () -> List<String>, answering: () -> Boolean = { true }, next: () -> String? = { titles().getOrNull(1) }) = MockWebServer().apply {
         dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val command = Json.parseToJsonElement(request.body!!.utf8()).jsonObject["command"]!!.jsonPrimitive.content
@@ -929,12 +947,39 @@ class HaSourceTest {
                 if (!answering()) return MockResponse.Builder().code(500).body("{}").build()
                 return when (command) {
                     "player_queues/items" -> MockResponse.Builder().body(titles().joinToString(",", "[", "]") { maItem(it) }).build()
-                    "player_queues/get" -> MockResponse.Builder().body(maQueue(titles())).build()
+                    "player_queues/get" -> MockResponse.Builder().body(maQueue(titles(), next())).build()
                     else -> MockResponse.Builder().body("[]").build()
                 }
             }
         }
         start()
+    }
+
+    @Test
+    fun `after a skip Music Assistant's own queue names the next song at once`() = runBlocking {
+        player = maPlayer("Erstes Lied", "c1")
+        queueAnswer = { queueOf(item("Erstes Lied", "erstes"), item("Zweites Lied", "zweites")) }
+        var titles = listOf("Erstes Lied", "Zweites Lied", "Drittes Lied")
+        val ma = maServer({ titles }, next = { "Zweites Lied" })
+        try {
+            val s = source(ma = MaClient(http, ma.url("/").toString().trimEnd('/'), "ma-token"), queue = fast.copy(settleMs = 100L, maQueueMs = 100L))
+            s.start()
+            withTimeout(5_000) { s.state.first { it.next?.title == "Zweites Lied" } }
+            // The song skipped to plays, and both still name it as the next one until the player reports.
+            titles = listOf("Zweites Lied", "Drittes Lied")
+            queueAnswer = { queueOf(item("Zweites Lied", "zweites"), item("Zweites Lied", "zweites")) }
+            play("Zweites Lied")
+            val skipped = withTimeout(5_000) { s.state.first { it.player?.track?.title == "Zweites Lied" && it.queueKnown } }
+            assertThat(skipped.next?.title).isEqualTo("Drittes Lied")
+            assertThat(skipped.coming.map { it.title }).containsExactly("Drittes Lied")
+            // A player that takes long to report changes nothing, however often they are asked.
+            maCommands.clear()
+            withTimeout(5_000) { while (maCommands.count { it == "player_queues/get" } < 3) delay(20) }
+            assertThat(s.state.value.next?.title).isEqualTo("Drittes Lied")
+            s.stop()
+        } finally {
+            ma.close()
+        }
     }
 
     @Test
