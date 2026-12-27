@@ -1,16 +1,17 @@
 package io.github.hazymorning.klangbild.domain
 
 /**
- * One line of a track's lyrics, sung from [startMs] in the track's own time. Lines that start
- * together (two voices, a line and its echo) are one line, each on a row of its own in [text].
+ * One line of a track's words, sung or spoken from [startMs] in the track's own time. Lines that
+ * start together (two voices, a line and its echo) are one line, each on a row of its own in [text].
  */
 data class LyricLine(val startMs: Long, val text: String)
 
 /**
- * A track's synced lyrics: its lines in the order they are sung, and the moments the singing
- * rests for a while ([breaks]: an instrumental passage, which the lyrics mark with an empty
- * line). Lyrics without times are none here: nothing could follow the track with them. Compared
- * by identity: a track's lyrics are read once and then passed on as they are.
+ * A track's words with their times, a song's synced lyrics ([Lrc]) or an episode's transcript
+ * ([Transcript]): its lines in the order they are sung or spoken, and the moments nobody sings or
+ * speaks for a while ([breaks]). Lyrics without times are none here: nothing could follow the
+ * track with them. Compared by identity: a track's lyrics are read once and then passed on as
+ * they are.
  */
 class Lyrics(val lines: List<LyricLine>, val breaks: List<Long> = emptyList()) {
     init {
@@ -32,12 +33,16 @@ class Lyrics(val lines: List<LyricLine>, val breaks: List<Long> = emptyList()) {
      * and so does the last line sung before a break, and the last line of all once it is sung.
      */
     fun placeAt(positionMs: Long): LyricPlace {
-        val i = lines.indexOfLast { it.startMs <= positionMs }
+        val i = lines.lastUpTo(positionMs) { it.startMs }
         if (i < 0) return LyricPlace(0, lit = false)
         val start = lines[i].startMs
         val over = i == lines.lastIndex && positionMs - start >= lastLineMs
-        return LyricPlace(i, lit = !over && breaks.none { it in (start + 1)..positionMs })
+        val rest = breaks.getOrNull(breaks.lastUpTo(positionMs) { it })
+        return LyricPlace(i, lit = !over && (rest == null || rest <= start))
     }
+
+    /** The index of the last of these at or before [ms], in the order of their times ([at]); -1 before the first. */
+    private fun <T> List<T>.lastUpTo(ms: Long, at: (T) -> Long): Int = binarySearch { if (at(it) <= ms) -1 else 1 }.inv() - 1
 
     /**
      * Whether these can be the lyrics of a recording [durationMs] long. Lyrics timed for a longer
@@ -62,8 +67,12 @@ class Lyrics(val lines: List<LyricLine>, val breaks: List<Long> = emptyList()) {
 /** The line in the middle of the lyrics ([index]), and whether it is being sung and so highlighted ([lit]). */
 data class LyricPlace(val index: Int, val lit: Boolean)
 
-/** What is known of the lyrics of the track with the key [key]: synced [lyrics], or null for none. */
-data class SongLyrics(val key: String, val lyrics: Lyrics?)
+/**
+ * What is known of the words of the track with the key [key]: a song's synced lyrics or a podcast
+ * episode's transcript ([Transcript]), or null for none. For an episode, Music Assistant may be
+ * [tooOld] to have any.
+ */
+data class KnownLyrics(val key: String, val lyrics: Lyrics?, val tooOld: Boolean = false)
 
 /**
  * Where the lyrics are as the track plays, a little early ([leadMs]) so that each line arrives

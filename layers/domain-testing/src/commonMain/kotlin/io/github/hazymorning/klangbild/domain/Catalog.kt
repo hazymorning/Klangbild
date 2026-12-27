@@ -46,6 +46,74 @@ object Catalog {
     )
     val nextEpisode = TrackInfo("Folge 113: Der Mond", listOf("Zeit für Wissen"), kind = MediaKind.PODCAST)
 
+    /** An episode in English, for the English stills. */
+    val skyEpisode = TrackInfo(
+        title = "Why clouds stay up",
+        artists = listOf("Small Questions"),
+        durationMs = 2_412_000L,
+        artworkUrl = cover(SyntheticCover.SALT_WATER),
+        kind = MediaKind.PODCAST,
+    )
+
+    /** What [episode]'s publisher says about it, as podcasts do: a few sentences, then times and links. */
+    const val EPISODE_NOTES = "<p>Eine Wolke wiegt so viel wie hundert Elefanten, und trotzdem fällt sie uns nicht auf den Kopf. " +
+        "Die Meteorologin Ida Holm erzählt, woraus Wolken bestehen, warum manche weiß und andere grau sind und weshalb es aus den meisten nie regnet.</p>" +
+        "<p>Außerdem gibt es ein Experiment für die Küche: Mit einem Marmeladenglas, heißem Wasser und ein paar Eiswürfeln entsteht eine Wolke zum Anfassen.</p>" +
+        "<p>00:00 Begrüßung<br>02:10 Woraus Wolken bestehen<br>31:45 Das Experiment</p>" +
+        "<p>Mehr dazu: <a href=\"https://example.org/112\">example.org/112</a></p>"
+
+    /** The same for [skyEpisode]. */
+    const val SKY_NOTES = "<p>A cloud weighs as much as a hundred elephants, and still it doesn't fall on our heads. " +
+        "Meteorologist Ida Holm explains what clouds are made of, why some are white and others gray, and why most of them never bring rain.</p>" +
+        "<p>Find us at <a href=\"https://example.org\">example.org</a></p>"
+
+    /** What [book]'s publisher says about it. */
+    const val BOOK_BLURB = "Josef K. wird am Morgen seines dreißigsten Geburtstags verhaftet, und niemand sagt ihm, warum. Er darf weiter zur Arbeit gehen, " +
+        "doch ein Gericht, das auf Dachböden tagt, lässt ihn nicht mehr los. Je mehr er über seinen Prozess erfahren will, desto tiefer gerät er hinein."
+
+    /** A minute of [episode]'s transcript as publishers cut them, every few seconds and in the middle of sentences: two people talk. */
+    val episodeCues = listOf(
+        Cue(1_141_000, 1_143_900, "Jetzt mal ganz naiv gefragt: Wie schwer", "Lena"),
+        Cue(1_143_900, 1_145_800, "ist so eine Wolke eigentlich?", "Lena"),
+        Cue(1_146_300, 1_149_100, "Eine kleine Schönwetterwolke wiegt", "Ida Holm"),
+        Cue(1_149_100, 1_152_000, "ungefähr fünfhundert Tonnen. Das ist so", "Ida Holm"),
+        Cue(1_152_000, 1_154_100, "viel wie hundert Elefanten.", "Ida Holm"),
+        Cue(1_154_600, 1_157_700, "Und warum fällt die dann nicht einfach runter?", "Lena"),
+        Cue(1_158_200, 1_161_000, "Sie fällt ja, nur sehr langsam. Die", "Ida Holm"),
+        Cue(1_161_000, 1_163_800, "Tröpfchen sind so winzig, dass sie in", "Ida Holm"),
+        Cue(1_163_800, 1_167_000, "einer Sekunde nur einen Zentimeter sinken. Und", "Ida Holm"),
+        Cue(1_167_000, 1_169_700, "von unten kommt warme Luft, die sie", "Ida Holm"),
+        Cue(1_169_700, 1_171_600, "immer wieder nach oben trägt.", "Ida Holm"),
+        Cue(1_172_100, 1_175_300, "Also schwebt sie gar nicht, sie wird gehalten.", "Lena"),
+        Cue(1_175_800, 1_178_600, "Genau. Und sobald die Luft nicht mehr", "Ida Holm"),
+        Cue(1_178_600, 1_181_000, "aufsteigt, löst sich die Wolke auf.", "Ida Holm"),
+        Cue(1_181_500, 1_184_600, "Das heißt, jede Wolke, die ich sehe, zeigt mir", "Lena"),
+        Cue(1_184_600, 1_186_900, "eigentlich, wo gerade Luft aufsteigt?", "Lena"),
+        Cue(1_187_400, 1_190_300, "Richtig. Segelflieger suchen sich genau", "Ida Holm"),
+        Cue(1_190_300, 1_191_700, "diese Wolken aus.", "Ida Holm"),
+    )
+
+    /** The same in [skyEpisode]. */
+    val skyCues = listOf(
+        Cue(1_141_000, 1_143_700, "Let me ask the simple question: how much", "Lena"),
+        Cue(1_143_700, 1_145_400, "does a cloud actually weigh?", "Lena"),
+        Cue(1_145_900, 1_148_600, "A small one on a sunny day weighs about", "Ida Holm"),
+        Cue(1_148_600, 1_151_500, "five hundred tons. That's as much as a", "Ida Holm"),
+        Cue(1_151_500, 1_152_900, "hundred elephants.", "Ida Holm"),
+        Cue(1_153_400, 1_156_200, "So why doesn't it just come down?", "Lena"),
+        Cue(1_156_700, 1_159_500, "It does, only very slowly. The droplets", "Ida Holm"),
+        Cue(1_159_500, 1_162_600, "are so small that they sink about half an inch", "Ida Holm"),
+        Cue(1_162_600, 1_165_300, "in a second. And warm air from below", "Ida Holm"),
+        Cue(1_165_300, 1_167_600, "keeps lifting them back up.", "Ida Holm"),
+        Cue(1_168_100, 1_171_000, "So it isn't floating, it's being held.", "Lena"),
+        Cue(1_171_500, 1_174_200, "Exactly. And once the air stops rising,", "Ida Holm"),
+        Cue(1_174_200, 1_175_900, "the cloud disappears.", "Ida Holm"),
+        Cue(1_176_400, 1_179_600, "Which means every cloud I see shows me where", "Lena"),
+        Cue(1_179_600, 1_181_200, "air is rising right now?", "Lena"),
+        Cue(1_181_700, 1_184_300, "Right. Glider pilots look for exactly", "Ida Holm"),
+        Cue(1_184_300, 1_185_400, "those clouds.", "Ida Holm"),
+    )
+
     /**
      * Invented lyrics for the stills, as Music Assistant gives them (LRC). "Neonlicht über der
      * A40" has a break after its first verse (an empty line) and a long line that takes two rows.

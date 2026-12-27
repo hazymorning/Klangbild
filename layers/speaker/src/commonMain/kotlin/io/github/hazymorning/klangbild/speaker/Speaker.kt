@@ -302,13 +302,14 @@ class Speaker(
             queue.add(timestampUs, bytes, offset, length / PcmFormat.FRAME_BYTES)
         }
 
-        override fun streamClear() {
-            playback.clear()
-            sound.cleared()
+        override fun streamClear(fromUs: Long?) {
+            playback.clear(fromUs)
+            // What was measured is already on its way to the output, which keeps it unless all goes.
+            if (fromUs == null) sound.cleared()
         }
 
         override fun streamEnd() {
-            streamClear()
+            streamClear(null)
             keepOpenUntilUs = monotonicMicros() + KEEP_OPEN_US
             streaming = false
             playingNow()
@@ -342,7 +343,7 @@ class Speaker(
             playback.clock?.let { sound.beat(it.clientTime(timestampUs), downbeat) }
         }
 
-        override fun beatsCleared() = sound.beatsCleared()
+        override fun beatsCleared(fromUs: Long?) = sound.beatsCleared(fromUs?.let { playback.clock?.clientTime(it) })
 
         override fun paired(record: PairingRecord) {
             records = listOf(record) + records.filter { it.serverId != record.serverId }

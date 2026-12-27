@@ -103,6 +103,8 @@ class SettingsStoreTest {
             queue = QueueDisplay.LIST,
             lyrics = true,
             artistInfo = true,
+            transcript = true,
+            spokenInfo = true,
             lyricsGroupDelayMs = 800,
             maUrl = "http://192.168.1.5:8095",
             maToken = "ma-token",

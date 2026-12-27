@@ -33,7 +33,7 @@ class SoundTimeline(capacity: Int = CAPACITY, beatCapacity: Int = BEATS) : Synch
 
     /** Adds a beat heard at [timeUs], replacing any later ones (they belonged to music that no longer comes). */
     fun beat(timeUs: Long, downbeat: Boolean): Unit = synchronized(this) {
-        while (beatCount > 0 && beatTimes[beatIndex(beatCount - 1)] >= timeUs) beatCount--
+        clearBeats(timeUs)
         if (beatCount == beatTimes.size) {
             beatStart = (beatStart + 1) % beatTimes.size
             beatCount--
@@ -44,9 +44,9 @@ class SoundTimeline(capacity: Int = CAPACITY, beatCapacity: Int = BEATS) : Synch
         beatCount++
     }
 
-    /** Forgets every beat, the latest one heard too (the server cleared or ended its beat stream); keeps the stretches. */
-    fun clearBeats(): Unit = synchronized(this) {
-        beatCount = 0
+    /** Forgets every beat heard at [fromUs] or later (the server cleared or ended its beat stream); keeps the stretches. */
+    fun clearBeats(fromUs: Long): Unit = synchronized(this) {
+        while (beatCount > 0 && beatTimes[beatIndex(beatCount - 1)] >= fromUs) beatCount--
     }
 
     /** Forgets every stretch and every beat. */

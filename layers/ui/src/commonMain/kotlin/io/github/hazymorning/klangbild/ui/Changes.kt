@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -295,7 +296,8 @@ internal fun rememberTextMotion(frame: ChangeFrame, text: RisingText, soft: Bool
 /** The words of the stage shown ([cur]) and of the one leaving ([prev]), which keep their places through a change. */
 @Composable
 internal fun rememberWordsStates(cur: StageData, prev: StageData?): WordsStates {
-    val states = remember { WordsStates() }
+    val scope = rememberCoroutineScope()
+    val states = remember { WordsStates(scope) }
     SideEffect { states.keep(cur, prev) }
     return states
 }
@@ -327,13 +329,17 @@ internal fun ChangingWalls(
 /**
  * A theater's status line, [model]'s, which belongs to the room, not to the track, so it stays
  * through a change. When the background changes, it crossfades from the [old] one's inks over
- * [frame]'s change. [shift] moves it with the column ([StatusLayer]).
+ * [frame]'s change. When the view does, the [old] one leaves before it comes at its new place, as
+ * the text does. [shift] moves it with the column ([StatusLayer]).
  */
 @Composable
 internal fun ChangingStatus(model: StageModel, old: StageModel?, frame: ChangeFrame, shift: () -> Float = { 0f }) {
     if (old != null) {
-        StatusLayer(old, shift = shift, alpha = { 1f - frame.p(0, frame.totalMs, Motion.Sine) })
-        StatusLayer(model, shift = shift, alpha = { frame.p(0, frame.totalMs, Motion.Sine) })
+        val inPlace = old.scene.layout == model.scene.layout
+        val outMs = if (inPlace) frame.totalMs else Motion.TEXT_OUT_MS
+        val inMs = if (inPlace) 0 else Motion.VIEW_TEXT_IN_MS
+        StatusLayer(old, shift = shift, alpha = { 1f - frame.p(0, outMs, Motion.Sine) })
+        StatusLayer(model, shift = shift, alpha = { frame.p(inMs, frame.totalMs, Motion.Sine) })
     } else {
         StatusLayer(model, shift = shift)
     }

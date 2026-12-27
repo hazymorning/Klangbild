@@ -209,12 +209,17 @@ data class Settings(
     val lyrics: Boolean = false,
     /** A few sentences about the artist take the text column where Music Assistant knows them and no words do (the quick settings' Artist info). */
     val artistInfo: Boolean = false,
+    /** The words of a podcast episode take the text column where Music Assistant has its transcript with times (the quick settings' Transcript). */
+    val transcript: Boolean = false,
+    /** A few sentences about the podcast episode or the book take the text column where Music Assistant has them and no transcript does (the quick settings' Podcast info and Book info). */
+    val spokenInfo: Boolean = false,
     /**
-     * While other speakers play along, each line of the lyrics lights up this much later (ms), for
-     * speakers that play later in a group than they say (the menu's Lyrics in a group); 0 for none.
+     * While other speakers play along, each line of the lyrics or of a transcript lights up this
+     * much later (ms), for speakers that play later in a group than they say (the menu's Lyrics in
+     * a group); 0 for none.
      */
     val lyricsGroupDelayMs: Int = 0,
-    /** Music Assistant's URL and token, optional. Lyrics, the queue list, favorites, the party code and Play here need them. */
+    /** Music Assistant's URL and token, optional. What takes the text column, the queue list, favorites, the party code and Play here need them. */
     val maUrl: String? = null,
     val maToken: String? = null,
     val playHere: PlayHere = PlayHere.OFF,

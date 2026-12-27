@@ -8,6 +8,7 @@ import assertk.assertions.isFalse
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
+import io.github.hazymorning.klangbild.data.HttpStatusException
 import io.github.hazymorning.klangbild.data.httpClient
 import io.github.hazymorning.klangbild.domain.MaLink
 import io.ktor.client.engine.okhttp.OkHttp
@@ -30,7 +31,8 @@ import kotlin.test.Test
 class MaClientTest {
     private val server = MockWebServer().apply { start() }
     private val base = server.url("/").toString().trimEnd('/')
-    private val client = MaClient(httpClient(OkHttp.create()), base, "ma-token")
+    private var clock = 0L
+    private val client = MaClient(httpClient(OkHttp.create()), base, "ma-token", now = { clock })
 
     @AfterTest
     fun stop() = server.close()
@@ -96,13 +98,19 @@ class MaClientTest {
 
     @Test
     fun `a server without the party plugin says it does not know the question`(): Unit = runBlocking {
+        // Music Assistant 2.10, then 2.11, which translates the details.
         server.enqueue(MockResponse.Builder().code(400).body("Invalid Command: party/player").build())
-        val unknown = runCatching { client.partyPlayer() }.exceptionOrNull()
-        assertThat(unknown).isNotNull().isInstanceOf<MaUnknownCommandException>()
+        assertThat(runCatching { client.partyPlayer() }.exceptionOrNull()).isNotNull().isInstanceOf<MaUnknownCommandException>()
+        val refusal = """{"message_id":"party/url","error_code":12,"details":"Ungültiger Befehl.","data":null}"""
+        server.enqueue(MockResponse.Builder().code(400).body(refusal).build())
+        assertThat(runCatching { client.partyUrl() }.exceptionOrNull()).isNotNull().isInstanceOf<MaUnknownCommandException>()
+        // A refusal for another reason says nothing about the command.
+        server.enqueue(MockResponse.Builder().code(400).body(refusal.replace("12", "3")).build())
+        assertThat(runCatching { client.serverTime() }.exceptionOrNull()).isNotNull().isInstanceOf<HttpStatusException>()
     }
 
     @Test
-    fun `a command the server does not know is sent once, then refused without a request`(): Unit = runBlocking {
+    fun `a command the server does not know is sent once, then refused without a request for a while`(): Unit = runBlocking {
         server.enqueue(MockResponse.Builder().code(400).body("Invalid Command: time").build())
         repeat(2) {
             assertThat(runCatching { client.serverTime() }.exceptionOrNull()).isNotNull().isInstanceOf<MaUnknownCommandException>()
@@ -112,6 +120,10 @@ class MaClientTest {
         server.enqueue(MockResponse.Builder().body("null").build())
         assertThat(client.partyPlayer()).isNull()
         assertThat(server.requestCount).isEqualTo(2)
+        // By now, the plugin that knows it may have loaded.
+        clock += MaClient.UNKNOWN_MS
+        server.enqueue(MockResponse.Builder().body("1781000000.5").build())
+        assertThat(client.serverTime()).isEqualTo(1_781_000_000.5)
     }
 
     @Test

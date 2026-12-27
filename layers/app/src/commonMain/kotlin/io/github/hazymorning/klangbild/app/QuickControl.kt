@@ -127,6 +127,8 @@ internal class QuickControl(private val host: ControllerHost) {
             // (a song without words) goes off too.
             QuickItem.LYRICS -> host.settings.let { s -> host.applySettings(s.copy(lyrics = !s.lyrics)) }
             QuickItem.ARTIST -> host.settings.let { s -> host.applySettings(s.copy(artistInfo = !s.artistInfo)) }
+            QuickItem.TRANSCRIPT -> host.settings.let { s -> host.applySettings(s.copy(transcript = !s.transcript)) }
+            QuickItem.PODCAST_INFO, QuickItem.BOOK_INFO -> host.settings.let { s -> host.applySettings(s.copy(spokenInfo = !s.spokenInfo)) }
             QuickItem.FAVORITE -> addFavorite()
             QuickItem.LIGHTS -> {
                 // On and off: off remembers the level, on brings it back.
@@ -188,8 +190,12 @@ internal class QuickControl(private val host: ControllerHost) {
         synchronized(host.lock) { if (pendingView == next) pendingView = null }
     }
 
-    /** The queue can show as a list: Music Assistant, which tells the whole queue, is connected. */
-    private fun listCanShow(): Boolean = host.ui.source.ma == MaLink.CONNECTED
+    /**
+     * The queue can show as a list: Music Assistant, which tells the whole queue, is connected,
+     * and [track] is no station or spoken word, which keep their own last line.
+     */
+    private fun listCanShow(track: TrackInfo?): Boolean =
+        host.ui.source.ma == MaLink.CONNECTED && (track == null || track.kind == MediaKind.MUSIC)
 
     /** Adds what plays to Music Assistant's favorites; the quick settings say how it went. */
     private fun addFavorite() {
@@ -365,30 +371,34 @@ internal class QuickControl(private val host: ControllerHost) {
     }
 
     /**
-     * The lyrics entry for [track]. While it is on and Music Assistant has no synced words for the
-     * song (or the song has no length for them to follow), NONE.
+     * What can take the text column for [track], while Music Assistant, which all of it comes
+     * from, is connected. A song's entries stay where there is nothing for this song (NONE: still
+     * On, said quietly). An episode's and a book's come only with something to show, since most
+     * episodes have no transcript.
      */
-    private fun lyricsChoice(track: TrackInfo): ColumnChoice? {
-        val known = host.ui.source.lyrics?.takeIf { it.key == track.key }
-        return columnChoice(track, host.settings.lyrics, none = (known != null && known.lyrics == null) || track.durationMs == null)
-    }
-
-    /** The artist info entry for [track]. While it is on and Music Assistant knows nothing about the song's artist, NONE. */
-    private fun artistChoice(track: TrackInfo): ColumnChoice? {
-        val known = host.ui.source.bio?.takeIf { it.key == track.key }
-        return columnChoice(track, host.settings.artistInfo, none = known != null && known.bio == null)
-    }
-
-    /**
-     * The entry for what takes [track]'s text column from Music Assistant: only for a song, while
-     * Music Assistant is connected. Switched [on] while there is [none] for the song, NONE: still
-     * On, said quietly.
-     */
-    private fun columnChoice(track: TrackInfo, on: Boolean, none: Boolean): ColumnChoice? = when {
-        track.kind != MediaKind.MUSIC || host.ui.source.ma != MaLink.CONNECTED -> null
-        !on -> ColumnChoice.OFF
-        none -> ColumnChoice.NONE
-        else -> ColumnChoice.ON
+    private fun columnChoices(track: TrackInfo): Map<QuickItem, ColumnChoice> {
+        val source = host.ui.source
+        if (source.ma != MaLink.CONNECTED) return emptyMap()
+        val s = host.settings
+        val words = source.lyrics?.takeIf { it.key == track.key }
+        val about = source.about?.takeIf { it.key == track.key }
+        // Words follow the track, so it needs a length.
+        val follows = track.durationMs != null
+        fun choice(on: Boolean, none: Boolean = false) = if (!on) ColumnChoice.OFF else if (none) ColumnChoice.NONE else ColumnChoice.ON
+        return buildMap {
+            when (track.kind) {
+                MediaKind.MUSIC -> {
+                    put(QuickItem.LYRICS, choice(s.lyrics, none = !follows || (words != null && words.lyrics == null)))
+                    put(QuickItem.ARTIST, choice(s.artistInfo, none = about != null && about.about == null))
+                }
+                MediaKind.PODCAST -> {
+                    if (follows && words?.lyrics != null) put(QuickItem.TRANSCRIPT, choice(s.transcript))
+                    if (about?.about != null) put(QuickItem.PODCAST_INFO, choice(s.spokenInfo))
+                }
+                MediaKind.AUDIOBOOK -> if (about?.about != null) put(QuickItem.BOOK_INFO, choice(s.spokenInfo))
+                MediaKind.RADIO -> Unit
+            }
+        }
     }
 
     /**
@@ -406,13 +416,12 @@ internal class QuickControl(private val host: ControllerHost) {
         val track = (screen as? Screen.Stage)?.track
         return QuickContext(
             pending = pendingView,
-            list = listCanShow(),
+            list = listCanShow(track),
             music = track != null,
             favorite = track?.takeIf { host.ui.source.favorites }?.let { favoriteState(it) },
             shuffle = shuffleShown(),
             actions = actionStates(),
-            lyrics = track?.let { lyricsChoice(it) },
-            artist = track?.let { artistChoice(it) },
+            column = track?.let { columnChoices(it) }.orEmpty(),
             party = partyOn.takeIf { host.ui.source.party },
         )
     }

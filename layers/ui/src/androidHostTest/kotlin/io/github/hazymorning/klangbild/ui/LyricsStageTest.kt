@@ -107,7 +107,7 @@ class LyricsStageTest {
     @Test
     fun quickSettings() {
         fun quick(focus: QuickItem, lyrics: ColumnChoice, t: Texts): QuickState {
-            val rows = QuickMenu.rows(Settings(), QuickContext(music = true, favorite = FavoriteState.NONE, shuffle = false, lyrics = lyrics), t)
+            val rows = QuickMenu.rows(Settings(), QuickContext(music = true, favorite = FavoriteState.NONE, shuffle = false, column = mapOf(QuickItem.LYRICS to lyrics)), t)
             return QuickState(rows, rows.indexOfFirst { it.item == focus })
         }
         captureRoboImage("build/screenshots/lyrics/quick_on.png") {

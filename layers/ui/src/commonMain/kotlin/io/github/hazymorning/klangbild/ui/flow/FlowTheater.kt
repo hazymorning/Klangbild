@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -12,7 +13,6 @@ import androidx.compose.ui.Modifier
 import io.github.hazymorning.klangbild.app.FlowData
 import io.github.hazymorning.klangbild.app.FlowEntry
 import io.github.hazymorning.klangbild.app.StageData
-import io.github.hazymorning.klangbild.color.Appearance
 import io.github.hazymorning.klangbild.domain.PlayerStatus
 import io.github.hazymorning.klangbild.render.Balance
 import io.github.hazymorning.klangbild.render.FlowCard
@@ -28,10 +28,12 @@ import io.github.hazymorning.klangbild.ui.TheaterChanges
 import io.github.hazymorning.klangbild.ui.rememberChangeFrame
 import io.github.hazymorning.klangbild.ui.rememberTextMotion
 import io.github.hazymorning.klangbild.ui.rememberWordsStates
+import io.github.hazymorning.klangbild.ui.stage.CardLook
 import io.github.hazymorning.klangbild.ui.stage.LocalWordsStates
 import io.github.hazymorning.klangbild.ui.stage.StageModel
 import io.github.hazymorning.klangbild.ui.stage.TextLayer
 import io.github.hazymorning.klangbild.ui.stage.asColor
+import io.github.hazymorning.klangbild.ui.stage.cardLook
 import io.github.hazymorning.klangbild.ui.stage.drawnAlike
 import io.github.hazymorning.klangbild.ui.stage.partyCard
 import io.github.hazymorning.klangbild.ui.stage.rememberPartyCode
@@ -39,7 +41,6 @@ import io.github.hazymorning.klangbild.ui.stage.rememberStageDim
 import io.github.hazymorning.klangbild.ui.stage.sameCover
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.roundToInt
 
 /** How two consecutive strips differ, which decides the choreography. */
 internal enum class FlowChange {
@@ -58,7 +59,7 @@ internal enum class FlowChange {
     /** The same track on the other background (light ↔ dark): a slower crossfade. */
     WALL,
 
-    /** The same track and cover with the column arranged anew (its lyrics or the artist's page come or go): only the text changes. */
+    /** The same track and cover with the column arranged anew (its words or those about it come or go): only the text changes. */
     COLUMN,
     ;
 
@@ -174,7 +175,7 @@ internal fun FlowTheater(
     // its texture before to its new one. A track only described anew changes its text alone.
     val restrip = prev != null && newLook
     val oldStrip = prev?.middle?.scene?.takeIf { restrip }
-    val party = rememberPartyCode(partyCode, setOfNotNull(appearance, oldStrip?.appearance), geometry) { url, wall -> partySign(url, wall, geometry) }
+    val party = rememberPartyCode(partyCode, setOfNotNull(middle.scene.cardLook, oldStrip?.cardLook)) { url, look -> partySign(url, look, geometry) }
     val newWall: () -> Float = {
         when {
             prev == null -> 1f
@@ -202,8 +203,8 @@ internal fun FlowTheater(
         // One strip, also while it takes a new look: each card is the mix of its texture before
         // and its new one, so a card never shows through another and its reflection keeps its
         // strength.
-        val before = remember(oldStrip, party.on(oldStrip?.appearance ?: appearance)) {
-            oldStrip?.let { FlowLook(it.appearance, it.palette.wall.asColor(), !it.coverField, party.on(it.appearance)) }
+        val before = remember(oldStrip, party.on(oldStrip ?: middle.scene)) {
+            oldStrip?.let { FlowLook(it.appearance, it.palette.wall.asColor(), !it.coverField, party.on(it)) }
         }
         FlowStrip(
             cards = motions,
@@ -214,14 +215,17 @@ internal fun FlowTheater(
             coverLevel = { dim.coverLevel },
             edges = !middle.scene.coverField,
             shift = cardsShift,
-            sign = party.on(appearance),
+            sign = party.on(middle.scene),
             signAlpha = party.shown,
             before = before,
             look = { if (restrip) frame.p(0, total, Motion.Sine) else 1f },
         )
         CompositionLocalProvider(LocalWordsStates provides wordsStates) {
             if (prevModel != null && kind != FlowChange.SIDES) {
-                TextLayer(prevModel, alpha = lines.oldAlpha, rise = lines.oldRise, textLevel = { dim.textLevel }, shift = oldColumn)
+                // Composed anew for each change, or the text would start with the last line of the one that left before.
+                key(changes.began) {
+                    TextLayer(prevModel, alpha = lines.oldAlpha, rise = lines.oldRise, textLevel = { dim.textLevel }, shift = oldColumn)
+                }
             }
             TextLayer(curModel, alpha = lines.newAlpha, rise = lines.newRise, textLevel = { dim.textLevel }, shift = newColumn)
         }
@@ -230,14 +234,14 @@ internal fun FlowTheater(
 }
 
 /**
- * A party's code as a card of the strip on the [wall] appearance: facing the room in the middle
- * card's place, with its reflection on the dark background.
+ * A party's code as a card of the strip with [look]: facing the room in the middle card's place,
+ * with its reflection on the dark background.
  */
-private fun partySign(url: String, wall: Appearance, geometry: FlowGeometry): FlowCard? {
+private fun partySign(url: String, look: CardLook, geometry: FlowGeometry): FlowCard? {
     val layout = geometry.layout
     val density = layout.screen.density
-    val card = partyCard(url, (layout.art * density).roundToInt(), wall) ?: return null
-    return FlowCards.build(card, cornerPx = layout.radius * density, geometry = geometry, density = density, appearance = wall)
+    val card = partyCard(url, look) ?: return null
+    return FlowCards.build(card, cornerPx = layout.radius * density, geometry = geometry, density = density, appearance = look.wall)
 }
 
 /**
@@ -266,7 +270,7 @@ internal fun changeOf(old: FlowData, new: FlowData): FlowChange {
         a.track.key != b.track.key -> FlowChange.TEXT
         a.scene !== b.scene && a.scene.appearance != b.scene.appearance -> FlowChange.WALL
         a.scene !== b.scene -> FlowChange.SOFT
-        old.lyrics !== new.lyrics || old.bio !== new.bio -> FlowChange.COLUMN
+        old.lyrics !== new.lyrics || old.about != new.about -> FlowChange.COLUMN
         // The same track described anew (a year that came late): its text crossfades.
         !drawnAlike(a.track, b.track) -> FlowChange.SOFT
         else -> FlowChange.SIDES

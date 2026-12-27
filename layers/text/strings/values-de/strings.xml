@@ -17,7 +17,7 @@
     <string name="section_timer">Timer</string>
     <string name="section_system">System</string>
     <string name="about_section_picture">Wie das Bild aussieht: Ansicht, Warteschlange, hell oder dunkel, Farben und Bewegung.</string>
-    <string name="about_section_info">Was neben dem Cover steht: die Uhrzeit, der Fortschrittsbalken, was als Nächstes kommt, der Songtext, die Künstlerinfo und Benachrichtigungen.</string>
+    <string name="about_section_info">Was neben dem Cover steht: die Uhrzeit, der Fortschrittsbalken, was als Nächstes kommt, Benachrichtigungen, Songtext, Transkript und Infos zu dem, was läuft.</string>
     <string name="about_section_lights">Lampen im Raum, die in den Farben der Musik leuchten.</string>
     <string name="about_section_remote">Was die Tasten der Fernbedienung tun.</string>
     <string name="about_section_timer">Der Sleep-Timer und wann sich der Bildschirm und Klangbild ausschalten.</string>
@@ -38,6 +38,8 @@
     <string name="entry_lyrics">Songtext</string>
     <string name="entry_lyrics_delay">Songtext in der Gruppe</string>
     <string name="entry_artist_info">Künstlerinfo</string>
+    <string name="entry_transcript">Podcast-Transkript</string>
+    <string name="entry_spoken_info">Buch- und Podcast-Info</string>
     <string name="entry_background">Hintergrund</string>
     <string name="entry_intensity">Intensität</string>
     <string name="entry_motion">Bewegung</string>
@@ -151,7 +153,14 @@
     <string name="about_lyrics_set_up">Der Songtext kommt von Music Assistant. OK zeigt den QR-Code, um es am Handy einzurichten.</string>
     <string name="about_artist_info_on">Ein paar Sätze über den Künstler neben dem Cover, eine Seite nach der anderen. Ist Songtext an, kommt der Songtext zuerst.</string>
     <string name="about_artist_info_off">Titel, Interpret und Album neben dem Cover. Rechts zeigt ein paar Sätze über den Künstler, wo Music Assistant sie hat.</string>
-    <string name="about_artist_info_set_up">Diese Sätze kommen von Music Assistant. OK zeigt den QR-Code, um es am Handy einzurichten.</string>
+    <string name="about_artist_info_set_up">Die Sätze über den Künstler kommen von Music Assistant. OK zeigt den QR-Code, um es am Handy einzurichten.</string>
+    <string name="about_transcript_on">Der Text der Folge neben dem Cover, die Zeile, die gerade gesprochen wird, in der Mitte. Nur manche Folgen haben ein Transkript, das zum Ton passt.</string>
+    <string name="about_transcript_off">Titel und Podcast neben dem Cover. Rechts zeigt den Text der Folge zum Mitlesen, wo Music Assistant ihn hat.</string>
+    <string name="about_transcript_set_up">Transkripte kommen von Music Assistant. OK zeigt den QR-Code, um es am Handy einzurichten.</string>
+    <string name="about_transcript_too_old">Für Transkripte braucht Music Assistant die Version 2.11 oder neuer.</string>
+    <string name="about_spoken_info_on">Ein paar Sätze über die Folge oder das Hörbuch neben dem Cover, eine Seite nach der anderen. Ist Podcast-Transkript an, kommt das Transkript zuerst.</string>
+    <string name="about_spoken_info_off">Titel und Podcast oder Autor neben dem Cover. Rechts zeigt ein paar Sätze über die Folge oder das Hörbuch, wo Music Assistant sie hat.</string>
+    <string name="about_spoken_info_set_up">Die Sätze über die Folge oder das Hörbuch kommen von Music Assistant. OK zeigt den QR-Code, um es am Handy einzurichten.</string>
     <string name="about_lyrics_delay_off">Manche Lautsprecher spielen etwas später, wenn weitere mitspielen, sodass die Zeilen zu früh aufleuchten. Rechts lässt sie so lange warten wie die Gruppenverzögerung in der App der Lautsprecher.</string>
     <string name="about_lyrics_delay_on">Spielen weitere Lautsprecher mit, leuchtet jede Zeile %1$s Sekunden später auf. Mit einem Lautsprecher allein ändert sich nichts.</string>
     <string name="about_background_cover">Die Farben des Covers füllen den ganzen Bildschirm, weich verlaufend. Der Fortschrittsbalken nimmt ihren Ton an.</string>
@@ -242,6 +251,9 @@
     <string name="quick_view">Ansicht</string>
     <string name="quick_lyrics">Songtext</string>
     <string name="quick_artist_info">Künstlerinfo</string>
+    <string name="quick_transcript">Transkript</string>
+    <string name="quick_podcast_info">Podcast-Info</string>
+    <string name="quick_book_info">Hörbuchinfo</string>
     <string name="quick_favorite">Favorit</string>
     <string name="quick_lights">Licht</string>
     <string name="quick_shuffle">Zufallswiedergabe</string>

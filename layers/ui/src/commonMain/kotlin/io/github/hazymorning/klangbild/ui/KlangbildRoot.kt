@@ -277,7 +277,7 @@ private fun StageOnScreen(ui: UiState, stage: StageData, hooks: RootHooks, wall:
     val t = texts()
     // The track's position in the queue stands in the line the setting says, and in the top line
     // while the list beside the cover takes the last line's place.
-    val list = stage.queue != null && stage.lyrics == null && stage.bio == null
+    val list = stage.queue != null && stage.lyrics == null && stage.about == null
     val top = display.trackNumber == TrackNumber.TOP || (display.trackNumber == TrackNumber.BOTTOM && list)
     val topPlace = stageScreen?.takeIf { top }?.let { StageTexts.place(it.place, it.track, t) }
     val statusLine = statusLineOf(ui, status, peek, wall.value, t, topPlace)
@@ -285,8 +285,9 @@ private fun StageOnScreen(ui: UiState, stage: StageData, hooks: RootHooks, wall:
     val nextTrack = stageScreen?.next?.takeIf { display.next && stageScreen.track.kind != MediaKind.RADIO }
     val place = stageScreen?.place?.takeIf { display.trackNumber == TrackNumber.BOTTOM }
     val chapter = ui.chapter
-    // The bar shows by setting, or for a moment after a key; beside lyrics or the artist's sentences only then.
-    fun barWanted(s: StageData) = peek || (s.lyrics == null && s.bio == null && display.progressBar)
+    // The bar shows by setting, or for a moment after a key. Beside words to read along with only
+    // then, and beside an artist's sentences too, since a song is short.
+    fun barWanted(s: StageData) = peek || (display.progressBar && s.lyrics == null && (s.about == null || s.track.kind.spoken))
     // A stage still on screen after its song has ended (the next scene still being made, or its
     // lines leaving) keeps its own time, next and chapter; only the song that plays reads them live.
     val playingKey = stageScreen?.track?.key
@@ -304,10 +305,10 @@ private fun StageOnScreen(ui: UiState, stage: StageData, hooks: RootHooks, wall:
             val nextKept = played.next(key, plays, nextTrack)
             val placeKept = played.place(key, plays, place)
             val nextChapter = chapterPlace?.next?.takeIf { display.next }
-            // The song's words, or the artist's: the song itself where "Up next" stands, the bar only for a moment.
+            // The track's words, or those about it: the track itself where "Up next" stands.
             val lyrics = s.lyrics
-            val bio = s.bio.takeIf { lyrics == null }
-            val words = lyrics != null || bio != null
+            val about = s.about.takeIf { lyrics == null }
+            val words = lyrics != null || about != null
             // The queue as a list, which names what comes next itself.
             val queueList = s.queue?.takeIf { !words }
             // The hint takes the place of what comes next (beside the words the song stays, and the
@@ -318,6 +319,7 @@ private fun StageOnScreen(ui: UiState, stage: StageData, hooks: RootHooks, wall:
                 scene = s.scene,
                 text = if (display.album) text else text.copy(album = null),
                 status = status,
+                spoken = s.track.kind.spoken,
                 durationMs = chapterPlace?.let { it.endMs - it.startMs } ?: s.track.durationMs,
                 // Read for this song by name: the player reports the next a moment before the screen shows it.
                 positionMs = { played.position(key, key == playingNow) { hooks.positionOf(key) } },
@@ -331,7 +333,14 @@ private fun StageOnScreen(ui: UiState, stage: StageData, hooks: RootHooks, wall:
                 // The hint and the list take the footer's place, the position in the queue with it.
                 footer = when {
                     showHint -> Footer(place = null, lead = t[Strings.hintDownKey], text = t[Strings.hintDown])
-                    words -> Footer(placeText, lead = null, text = StageTexts.footer(s.track, t), title = StageTexts.footerTitle(s.track, t))
+                    // The bar runs over the chapter, so beside it the chapter's name matters most.
+                    words && chapterPlace != null -> Footer(
+                        placeText,
+                        lead = null,
+                        text = StageTexts.footerTitle(s.track, t) + TimeText.SEPARATOR + chapterPlace.label,
+                        short = if (barWanted(s)) chapterPlace.label else StageTexts.footerTitle(s.track, t),
+                    )
+                    words -> Footer(placeText, lead = null, text = StageTexts.footer(s.track, t), short = StageTexts.footerTitle(s.track, t))
                     queueList != null -> null
                     nextChapter != null -> Footer(placeText, t[Strings.stageNext], nextChapter)
                     else -> Footer(placeText, t[Strings.stageNext], StageTexts.footer(nextKept, t), StageTexts.footerTitle(nextKept, t))
@@ -339,7 +348,7 @@ private fun StageOnScreen(ui: UiState, stage: StageData, hooks: RootHooks, wall:
                 chapter = chapterPlace?.label,
                 barStartMs = chapterPlace?.startMs ?: 0L,
                 lyrics = lyrics,
-                bio = bio,
+                about = about,
                 queue = queueList?.let { QueueModel.of(it, t) },
             )
         }
@@ -359,7 +368,7 @@ private fun StageOnScreen(ui: UiState, stage: StageData, hooks: RootHooks, wall:
     // covering the stage, or with the screen going dark for no one in the room, it stops.
     val tick = rememberTickLoop(
         fast = status.sounding,
-        running = (moving || barMoves || stage.lyrics != null || stage.bio != null) && ui.menu == null && !ui.dark,
+        running = (moving || barMoves || stage.lyrics != null || stage.about != null) && ui.menu == null && !ui.dark,
     )
     CompositionLocalProvider(LocalFieldTime provides fieldTime, LocalStageTick provides tick) {
         theater(status, modelFor, { intensity }, linkDown)

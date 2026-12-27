@@ -69,8 +69,8 @@ class PcmSound(rate: Int) : SynchronizedObject(), SoundFeed {
         if (readers > 0) timeline.beat(heardUs, downbeat)
     }
 
-    /** The server cleared or ended its beat stream. */
-    fun beatsCleared() = timeline.clearBeats()
+    /** The server cleared its beat stream, all of it or what is heard from [fromUs] on, or ended it. */
+    fun beatsCleared(fromUs: Long?) = timeline.clearBeats(fromUs ?: Long.MIN_VALUE)
 
     /** The music jumped or ended: what was measured for later no longer comes. */
     fun cleared() {

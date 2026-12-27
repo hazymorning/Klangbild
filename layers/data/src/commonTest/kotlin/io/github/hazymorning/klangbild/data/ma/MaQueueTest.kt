@@ -7,8 +7,10 @@ import assertk.assertions.hasSize
 import assertk.assertions.isCloseTo
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import assertk.assertions.isFalse
 import assertk.assertions.isNotNull
 import assertk.assertions.isNull
+import assertk.assertions.isTrue
 import assertk.assertions.startsWith
 import io.github.hazymorning.klangbild.domain.MediaKind
 import kotlinx.serialization.json.Json
@@ -134,8 +136,6 @@ class MaQueueTest {
         assertThat(episode.chapters).isEmpty()
         // Music plays at its own pace.
         assertThat(MaQueue.window(items, offset = 10, currentIndex = 11, baseUrl = base).speed).isEqualTo(1f)
-        // A book isn't a song, so no lyrics are requested for it.
-        assertThat(w.currentSong).isNull()
     }
 
     @Test
@@ -153,17 +153,48 @@ class MaQueueTest {
             """,
         ).jsonArray
         val w = MaQueue.window(songs, offset = 0, currentIndex = 0, baseUrl = base)
-        val current = w.currentSong!!
+        val current = w.currentItem!!
         assertThat(current.uri).isEqualTo("library://track/12")
         assertThat(current.lrcLyrics).isNotNull().startsWith("[00:05.00]")
         assertThat(current.lyrics).isNull()
         // The item as Music Assistant gave it, to ask for its words with.
-        assertThat(current.item["name"].toString()).isEqualTo("\"Neonlicht über der A40\"")
-        val next = w.nextSong!!
+        assertThat(current.media["name"].toString()).isEqualTo("\"Neonlicht über der A40\"")
+        val next = w.nextItem!!
         assertThat(next.uri).isEqualTo("spotify://track/4x2")
         assertThat(next.lrcLyrics).isNull()
-        // A station isn't a song.
-        assertThat(MaQueue.window(songs, offset = 0, currentIndex = 1, baseUrl = base).nextSong).isNull()
+        // A station has no words of its own.
+        assertThat(MaQueue.window(songs, offset = 0, currentIndex = 1, baseUrl = base).nextItem).isNull()
+    }
+
+    /** An episode of 40 minutes with [metadata], whose audio Music Assistant describes with [stream]. */
+    private fun episode(stream: String = "null", metadata: String = "{}"): QueueItem = MaQueue.item(
+        Json.parseToJsonElement(
+            """
+            {"queue_id":"q1","queue_item_id":"a","name":"Folge 112","duration":2400,"streamdetails":$stream,
+             "media_item":{"media_type":"podcast_episode","name":"Folge 112","uri":"feeds--1://podcast_episode/e1","duration":2400,"metadata":$metadata}}
+            """,
+        ).jsonObject,
+    )!!
+
+    private fun stream(duration: String, codec: String = "mp3") = """{"duration":$duration,"audio_format":{"codec_type":"$codec"}}"""
+
+    @Test
+    fun `an episode is as published while its audio is as long as its feed says`() {
+        // Until the audio is open, its length is only the feed's.
+        assertThat(episode().asPublished).isNull()
+        assertThat(episode(stream("2400", codec = "?")).asPublished).isNull()
+        assertThat(episode(stream("2400")).asPublished).isEqualTo(true)
+        assertThat(episode(stream("null")).asPublished).isEqualTo(true)
+        // A feed's length is often a few seconds off, an ad is longer.
+        assertThat(episode(stream("2406.8")).asPublished).isEqualTo(true)
+        assertThat(episode(stream("2412.4")).asPublished).isEqualTo(false)
+    }
+
+    @Test
+    fun `an episode says whether it has a transcript`() {
+        assertThat(episode(metadata = """{"has_transcript":true}""").hasTranscript).isEqualTo(true)
+        assertThat(episode(metadata = """{"has_transcript":false}""").hasTranscript).isEqualTo(false)
+        assertThat(episode(metadata = """{"has_transcript":null}""").hasTranscript).isNull()
     }
 
     @Test

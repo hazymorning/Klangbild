@@ -51,14 +51,14 @@ class SessionTest {
         override fun audio(timestampUs: Long, sendAheadUs: Long, bytes: ByteArray, offset: Int, length: Int, arrivalUs: Long) {
             audio += timestampUs to length
         }
-        override fun streamClear() { events += "clear" }
+        override fun streamClear(fromUs: Long?) { events += "clear" + fromUs?.let { " from $it" }.orEmpty() }
         override fun streamEnd() { events += "end" }
         override fun volume(volume: Int) { events += "volume $volume" }
         override fun mute(muted: Boolean) { events += "mute $muted" }
         override fun outputDelay(ms: Int) { events += "delay $ms" }
         override fun group(playing: Boolean) { events += "group $playing" }
         override fun beat(timestampUs: Long, downbeat: Boolean) { events += "beat $timestampUs" }
-        override fun beatsCleared() { events += "beats cleared" }
+        override fun beatsCleared(fromUs: Long?) { events += "beats cleared" + fromUs?.let { " from $it" }.orEmpty() }
         override fun paired(record: PairingRecord) {
             events += "paired"
             records = listOf(record)
@@ -349,6 +349,28 @@ class SessionTest {
         server.sendRaw(byteArrayOf(17) + long(9_000) + byteArrayOf(0))
         pump(server, s)
         assertThat(events).contains("beat 9000")
+    }
+
+    @Test
+    fun `a clear takes everything, or only what comes from a time on`() {
+        val (server, s) = connect()
+        server.send(Message.of("stream/start", buildJsonObject {
+            put("player", PcmFormat.json())
+            putJsonObject("visualizer") { }
+        }))
+        // An announcement comes into the music: Music Assistant 2.11 names each role and the time.
+        server.send(Message.of("stream/clear", buildJsonObject {
+            put("roles", buildJsonArray { add(kotlinx.serialization.json.JsonPrimitive("player")) })
+            put("from_timestamp", 123_456_789)
+        }))
+        server.send(Message.of("stream/clear", buildJsonObject {
+            put("roles", buildJsonArray { add(kotlinx.serialization.json.JsonPrimitive("visualizer")) })
+            put("from_timestamp", 123_456_790)
+        }))
+        server.send(Message.of("stream/clear", JsonObject(emptyMap())))
+        pump(server, s)
+        assertThat(events.dropWhile { it != "start" })
+            .containsExactly("start", "clear from 123456789", "beats cleared from 123456790", "clear", "beats cleared")
     }
 
     @Test

@@ -21,8 +21,8 @@ import kotlin.math.pow
  * were written, and not one that has stood still while frames went out (a stalled output).
  * Frame counts are compared in 32 bits, as the output keeps them.
  *
- * [open], [step] and [close] run on the audio thread, and [step] allocates nothing. The setters,
- * [clear] and [resync] may be called from any thread.
+ * [open], [step] and [close] run on the audio thread, and [step] allocates nothing. The setters
+ * and [resync] may be called from any thread, [clear] only by the side that adds to the [queue].
  */
 class Playback(
     private val sink: AudioSink,
@@ -94,11 +94,16 @@ class Playback(
 
     /**
      * Everything queued goes, and so does what the output still holds (a clear, the stream's
-     * end): what comes next is put in place anew.
+     * end): what comes next is put in place anew. With [fromUs], only what is to play from that
+     * server time on goes, and what comes next follows the rest without a break.
      */
-    fun clear() {
-        queue.clear()
-        flushWanted = true
+    fun clear(fromUs: Long? = null) {
+        if (fromUs == null) {
+            queue.clear()
+            flushWanted = true
+        } else {
+            queue.clearFrom(fromUs)
+        }
     }
 
     /** The output's timing can no longer be trusted (another output, the device woke up): put in place anew. */

@@ -144,11 +144,11 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
 
-      # The speaker's end-to-end test talks to aiosendspin, the server Music Assistant 2.10.7 runs.
+      # The speaker's end-to-end tests play from aiosendspin, the server Music Assistant 2.11.1 runs.
       - name: Sendspin's reference server
         run: |
           python3 -m venv "$RUNNER_TEMP/sendspin"
-          "$RUNNER_TEMP/sendspin/bin/pip" install --quiet 'aiosendspin[server]==10.2.0'
+          "$RUNNER_TEMP/sendspin/bin/pip" install --quiet 'aiosendspin[server]==14.0.0'
 
       - name: Tests and pictures
         run: ./gradlew testDebugUnitTest -Pklangbild.pictures -Proborazzi.test.record=true "-Pklangbild.sendspin=$RUNNER_TEMP/sendspin/bin/python" --continue --stacktrace
@@ -360,7 +360,7 @@ jobs:
       - name: Download the Android TV ${{ matrix.version }} image
         run: bash ci/install-system-image.sh ${{ matrix.api }} android-tv x86
 
-      # The TV as a speaker plays from aiosendspin, the server Music Assistant 2.10.7 runs.
+      # The TV as a speaker plays from the server of the oldest Music Assistant it supports, 2.10.7.
       - name: Sendspin's reference server
         run: |
           python3 -m venv "$RUNNER_TEMP/sendspin"

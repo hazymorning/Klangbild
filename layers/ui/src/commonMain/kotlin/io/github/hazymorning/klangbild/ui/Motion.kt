@@ -135,6 +135,17 @@ internal object Motion {
     const val TEXT_IN_MS = 260
     const val TEXT_LINE_MS = 380
 
+    /**
+     * The other view, whose cover and column stand in other places: the new cover comes up (0 to
+     * 500 ms) and the old one goes meanwhile (200 to 600 ms), since the smaller one never covers
+     * the larger. The new lines rise from 480 ms, as the larger cover clears their place.
+     */
+    const val VIEW_CHANGE_MS = 1_200
+    const val VIEW_ART_IN_END_MS = 500
+    const val VIEW_ART_OUT_START_MS = 200
+    const val VIEW_ART_OUT_END_MS = 600
+    const val VIEW_TEXT_IN_MS = 480
+
     /** Only the text changes: the next track of the same cover, or lyrics coming or going. */
     const val TEXT_CHANGE_MS = 950
     const val TEXT_IN_SAME_COVER_MS = 250

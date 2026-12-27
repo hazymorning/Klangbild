@@ -80,10 +80,10 @@ internal class StageStyles(palette: ScenePalette, val faces: Faces, val scale: F
     val album = faces.textType(17f * scale, 400, quiet, lineHeight = 23f * scale, tracking = 0.005f).leftAligned()
 
     /**
-     * A few sentences about the artist ([BioText]): between the artist and the album, on balanced
+     * A few sentences about the track ([AboutText]): between the artist and the album, on balanced
      * lines. They are set without ink and drawn in the artist's ([muted]).
      */
-    val bio = faces.textType(18f * scale, 420, lineHeight = 26f * scale).leftAligned().merge(TextStyle(lineBreak = sentenceLineBreak))
+    val about = faces.textType(18f * scale, 420, lineHeight = 26f * scale).leftAligned().merge(TextStyle(lineBreak = sentenceLineBreak))
 
     /** The status line and the station: 15 sp with slight tracking, since light text on dark looks tighter. */
     val label = faces.textType(15f * scale, 440, quiet, lineHeight = 20f * scale, tracking = 0.015f)
@@ -498,13 +498,13 @@ internal fun isMostlyCjk(text: String): Boolean {
 }
 
 /**
- * The footer's track: [full] (title and artist) if it fits [width] on one line in [style] as [set]
- * sets it, else its [title] alone rather than a cut-off artist. What is still too long ends after
- * a whole word ([fitWords]), never inside one.
+ * The footer's track: [full] (title and artist, or title and chapter) if it fits [width] on one
+ * line in [style] as [set] sets it, else [short] alone rather than a cut-off end. What is still too
+ * long ends after a whole word ([fitWords]), never inside one.
  */
-internal fun fitFooter(measurer: TextMeasurer, full: String, title: String?, style: TextStyle, width: Int, set: (String) -> AnnotatedString): String {
+internal fun fitFooter(measurer: TextMeasurer, full: String, short: String?, style: TextStyle, width: Int, set: (String) -> AnnotatedString): String {
     fun fits(s: String) = measurer.measure(set(s), style, maxLines = 1, softWrap = false).size.width <= width
-    return if (fits(full)) full else fitWords(title ?: full, ::fits)
+    return if (fits(full)) full else fitWords(short ?: full, ::fits)
 }
 
 /**

@@ -215,18 +215,18 @@ class HaSource(
 
     /**
      * Whether a party of Music Assistant's Party plugin runs, and to which queue: asked now and
-     * then. An answer that fails twice in a row counts as no party; a server without the plugin
-     * is not asked again.
+     * then. Its guests may join while it has a link for them. An answer that fails twice in a row
+     * counts as no party, and so does a server without the plugin.
      */
     private suspend fun pollParty(client: MaClient) {
         var failed = 0
         while (true) {
             val queue = try {
-                client.partyPlayer().also { failed = 0 }
+                client.partyPlayer()?.takeIf { client.partyUrl() != null }.also { failed = 0 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: MaUnknownCommandException) {
-                return
+                null
             } catch (_: Exception) {
                 partyQueue.takeIf { ++failed < PARTY_FAILURES }
             }
@@ -371,7 +371,7 @@ class HaSource(
             precision = connection.registry.value?.mapNotNull { e -> e.displayPrecision?.takeIf { e.entityId in ownIds }?.let { e.entityId to it } }?.toMap().orEmpty(),
             temperatureUnit = connection.temperatureUnit.value,
             lyrics = enriched?.track?.let { queue.lyricsOf(it, entity, currentWindow) },
-            bio = enriched?.track?.let { queue.bioOf(it, entity, currentWindow) },
+            about = enriched?.track?.let { queue.aboutOf(it, entity, currentWindow) },
             party = partyQueue?.let { q -> q == player?.activeQueue } == true,
             speaker = speakerShown,
             ownSpeaker = own?.entity,
@@ -449,7 +449,7 @@ class HaSource(
         played = shown.played,
         favorites = shown.favorites,
         lyrics = shown.lyrics,
-        bio = shown.bio,
+        about = shown.about,
     )
 
     /**

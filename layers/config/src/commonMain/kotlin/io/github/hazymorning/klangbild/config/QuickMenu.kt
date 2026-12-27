@@ -6,9 +6,9 @@ import io.github.hazymorning.klangbild.text.Strings
 import io.github.hazymorning.klangbild.text.Texts
 
 /**
- * What takes the text column, the song's words or a few sentences about its artist, as its entry
- * in the quick settings says: on, off, or on while there are none for this song (NONE: the entry
- * still says On, in a quieter ink).
+ * What takes the text column (the words of a song or an episode, or a few sentences about its
+ * artist, the episode or the book), as its entry in the quick settings says: on, off, or on while
+ * there are none for what plays (NONE: the entry still says On, in a quieter ink).
  */
 enum class ColumnChoice { ON, OFF, NONE }
 
@@ -38,6 +38,9 @@ enum class QuickItem(val label: StringId?) {
     QUEUE(Strings.quickQueue),
     LYRICS(Strings.quickLyrics),
     ARTIST(Strings.quickArtistInfo),
+    TRANSCRIPT(Strings.quickTranscript),
+    PODCAST_INFO(Strings.quickPodcastInfo),
+    BOOK_INFO(Strings.quickBookInfo),
     PARTY(Strings.quickParty),
     FAVORITE(Strings.quickFavorite),
     LIGHTS(Strings.quickLights),
@@ -80,7 +83,7 @@ enum class ActionState {
 data class QuickContext(
     /** The view chosen with OK, applied once the presses stop. */
     val pending: StageView? = null,
-    /** The next tracks can show as a list: Music Assistant, which tells the whole queue, is connected. */
+    /** The next tracks can show as a list: Music Assistant, which tells the whole queue, is connected, and no station or spoken word plays. */
     val list: Boolean = false,
     /** Something plays (or is paused) on the stage. */
     val music: Boolean = false,
@@ -97,12 +100,13 @@ data class QuickContext(
      * condition does not hold, is not here.
      */
     val actions: Map<Int, ActionState> = emptyMap(),
-    /** The song's words as the entry says it; null without Music Assistant or without a song. */
-    val lyrics: ColumnChoice? = null,
+    /**
+     * What can take the text column while this plays, each by its entry, in their order. Nothing
+     * without Music Assistant, which all of it comes from.
+     */
+    val column: Map<QuickItem, ColumnChoice> = emptyMap(),
     /** Whether a party's code shows; null while no party of Music Assistant's plays to this speaker. */
     val party: Boolean? = null,
-    /** What is known about the artist as the entry says it; null without Music Assistant or without a song. */
-    val artist: ColumnChoice? = null,
 )
 
 /**
@@ -110,12 +114,13 @@ data class QuickContext(
  * pressed, for what is wanted now and then while watching and should not hide in the settings
  * (those stay on OK held). Left and right choose an entry, OK changes it (or does what it
  * says), up leaves the row. Entries that cannot do anything now are left out (no lyrics without
- * Music Assistant or without a song, no favorite without music, no lights before they are set
- * up, no shuffle on a player that cannot, no party code without a party playing here, no button
- * whose entity is unavailable or whose condition does not hold, no queue while Music Assistant
- * is not connected or Cover Flow shows the next tracks as covers, no screen without music). The
- * buttons set up on the phone come after the built-in entries, the way into the settings and
- * the screen last. The sleep timer lives in the settings.
+ * Music Assistant or without a song, no transcript for an episode without one, no favorite
+ * without music, no lights before they are set up, no shuffle on a player that cannot, no party
+ * code without a party playing here, no button whose entity is unavailable or whose condition
+ * does not hold, no queue while Music Assistant is not connected, Cover Flow shows the next
+ * tracks as covers or something other than a song plays, no screen without music). The buttons
+ * set up on the phone come after the built-in entries, the way into the settings and the screen
+ * last. The sleep timer lives in the settings.
  */
 object QuickMenu {
     fun rows(s: Settings, ctx: QuickContext, t: Texts): List<QuickRow> = buildList {
@@ -123,10 +128,9 @@ object QuickMenu {
         val view = ctx.pending ?: s.view
         row(QuickItem.VIEW, SettingsMenu.viewValue(view, t))
         if (ctx.list && view != StageView.FLOW) row(QuickItem.QUEUE, SettingsMenu.queueValue(s.queue, t))
-        // While this song has no synced lyrics it still says On, only quieter, since a word like
-        // "None" would look as if they had been switched off.
-        if (ctx.lyrics != null) row(QuickItem.LYRICS, SettingsMenu.onOff(ctx.lyrics != ColumnChoice.OFF, t), muted = ctx.lyrics == ColumnChoice.NONE)
-        if (ctx.artist != null) row(QuickItem.ARTIST, SettingsMenu.onOff(ctx.artist != ColumnChoice.OFF, t), muted = ctx.artist == ColumnChoice.NONE)
+        // While there is nothing for the track, an entry still says On, only quieter, since a word
+        // like "None" would look as if it had been switched off.
+        for ((item, choice) in ctx.column) row(item, SettingsMenu.onOff(choice != ColumnChoice.OFF, t), muted = choice == ColumnChoice.NONE)
         if (ctx.music && ctx.party != null) row(QuickItem.PARTY, SettingsMenu.onOff(ctx.party, t))
         if (ctx.music && ctx.favorite != null) row(QuickItem.FAVORITE, favoriteValue(ctx.favorite, t))
         if (s.roomLights.isSet) row(QuickItem.LIGHTS, SettingsMenu.onOff(s.roomLightBrightness != RoomLightBrightness.OFF, t))
@@ -178,7 +182,9 @@ object QuickMenu {
         QuickItem.VIEW -> SettingsMenu.VIEW_ORDER.map { SettingsMenu.viewValue(it, t) }
         QuickItem.QUEUE -> SettingsMenu.QUEUE_ORDER.map { SettingsMenu.queueValue(it, t) }
         QuickItem.FAVORITE -> FavoriteState.entries.map { favoriteValue(it, t) }
-        QuickItem.LYRICS, QuickItem.ARTIST, QuickItem.LIGHTS, QuickItem.SHUFFLE, QuickItem.PARTY -> listOf(t[Strings.on], t[Strings.off])
+        QuickItem.LYRICS, QuickItem.ARTIST, QuickItem.TRANSCRIPT, QuickItem.PODCAST_INFO, QuickItem.BOOK_INFO,
+        QuickItem.LIGHTS, QuickItem.SHUFFLE, QuickItem.PARTY,
+        -> listOf(t[Strings.on], t[Strings.off])
         QuickItem.ACTION -> ActionKind.entries.flatMap { actionValues(it, t) }.distinct()
         QuickItem.SETTINGS -> listOf(t[Strings.quickOpen])
         QuickItem.SCREEN -> listOf(t[Strings.quickTurnOff])

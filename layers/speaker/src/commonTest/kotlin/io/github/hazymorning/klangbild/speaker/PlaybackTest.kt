@@ -260,6 +260,67 @@ class PlaybackTest {
     }
 
     @Test
+    fun `an announcement in the middle of a song comes in without a break`() {
+        val sink = SimSink()
+        val p = playback(sink)
+        val song = Server(p.queue, startServerUs = now + OFFSET_US + 300_000)
+        run(p, song, 2.0) { song.send(aheadUs = 3_500_000) }
+        // The server takes back what it sent from 1.4 s ahead on, and sends the announcement from there on.
+        val from = song.startServerUs + ((now + OFFSET_US + 1_400_000 - song.startServerUs) / 20_000) * 20_000
+        p.clear(from)
+        val announcement = Server(p.queue, startServerUs = from).also { it.numberFrom = 1_000_000 }
+        run(p, announcement, 3.0) { announcement.send(aheadUs = 3_500_000) }
+        // The output goes on, and every frame leaves in its place: the song's up to that time, then the announcement's.
+        assertThat(sink.flushes).isEqualTo(0)
+        assertThat(p.resyncs).isEqualTo(1L)
+        assertThat(p.queue.overflows).isEqualTo(0)
+        val at = from - OFFSET_US
+        val lastOfSong = (from - song.startServerUs) * 48 / 1_000
+        assertThat(sink.presented.filter { it.first < 1_000_000 }.map { it.first }).isEqualTo((1L..lastOfSong).toList())
+        val (first, leaves) = sink.presented.first { it.first >= 1_000_000 }
+        assertThat(first).isEqualTo(1_000_000L)
+        assertThat(abs(leaves - at)).isLessThanOrEqualTo(25L)
+        assertThat(sink.presented.zipWithNext { a, b -> b.second - a.second }.max()).isLessThanOrEqualTo(25L)
+    }
+
+    @Test
+    fun `an announcement that comes too soon starts where the audio already in the output ends`() {
+        val sink = SimSink()
+        val p = playback(sink)
+        val song = Server(p.queue, startServerUs = now + OFFSET_US + 300_000)
+        run(p, song, 2.0)
+        // Taken back from 40 ms ahead on, while the output holds the next 100 ms.
+        val from = song.startServerUs + ((now + OFFSET_US + 40_000 - song.startServerUs) / 20_000) * 20_000
+        p.clear(from)
+        val announcement = Server(p.queue, startServerUs = from).also { it.numberFrom = 1_000_000 }
+        run(p, announcement, 1.0)
+        assertThat(sink.flushes).isEqualTo(0)
+        val (old, new) = sink.presented.partition { it.first < 1_000_000 }
+        assertThat(old.maxOf { abs(it.second - song.meantUs(it.first, 0)) }).isLessThanOrEqualTo(25L)
+        assertThat(new.maxOf { abs(it.second - announcement.meantUs(it.first, 0)) }).isLessThanOrEqualTo(25L)
+        assertThat(new.first().first).isGreaterThan(1_000_000L)
+        assertThat(new.first().second - old.last().second).isBetween(0L, 10_050L)
+    }
+
+    @Test
+    fun `after a clear everything the server sends at once fits, before the output has its timing again`() {
+        val sink = SimSink(startUs = 400_000)
+        val p = playback(sink)
+        val song = Server(p.queue, startServerUs = now + OFFSET_US + 500_000)
+        run(p, song, 2.0) { song.send(aheadUs = 3_500_000) }
+        // A seek, and as much again without a pause, as Music Assistant sends it from 2.11 on.
+        p.clear()
+        val next = Server(p.queue, startServerUs = now + OFFSET_US + 1_000_000).also { it.numberFrom = 1_000_000 }
+        next.send(aheadUs = 3_500_000)
+        assertThat(p.queue.overflows).isEqualTo(0)
+        run(p, next, 4.0)
+        assertThat(sink.presented.last().first).isGreaterThan(1_000_000L + 2 * 48_000)
+        val newOnes = sink.presented.filter { it.first >= 1_000_000 }
+        assertThat(newOnes.first().first).isEqualTo(1_000_000L)
+        assertThat(newOnes.maxOf { abs(it.second - next.meantUs(it.first, 0)) }).isLessThanOrEqualTo(25L)
+    }
+
+    @Test
     fun `timestamps from before the start are not believed`() {
         val sink = SimSink().also { it.staleReads = 6 }
         val p = playback(sink)

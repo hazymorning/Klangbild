@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import assertk.assertThat
 import assertk.assertions.isEqualTo
 import assertk.assertions.isLessThanOrEqualTo
+import assertk.assertions.isNull
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
@@ -19,6 +20,8 @@ import io.github.hazymorning.klangbild.art.SyntheticCover
 import io.github.hazymorning.klangbild.color.Appearance
 import io.github.hazymorning.klangbild.domain.PlayerStatus
 import io.github.hazymorning.klangbild.render.StageGrid
+import io.github.hazymorning.klangbild.ui.stage.PartyCode
+import io.github.hazymorning.klangbild.ui.stage.cardLook
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -110,6 +113,15 @@ class PartyCodeTest {
             assertThat(scan(px, middle), name = name).isEqualTo(LINK)
             assertThat(spread(px, intArrayOf(middle[0], middle[1], middle[2], middle[1] + 30)), name = "$name: above the code").isLessThanOrEqualTo(2)
         }
+    }
+
+    @Test
+    fun `until its card is made, the other background's stands in, but none of another size`() {
+        val dark = Fixtures.scene(song)
+        val party = PartyCode(mapOf(dark.cardLook to "dark")) { 1f }
+        assertThat(party.on(dark)).isEqualTo("dark")
+        assertThat(party.on(Fixtures.scene(song, appearance = Appearance.LIGHT))).isEqualTo("dark")
+        assertThat(party.on(Fixtures.scene(song, kind = StageGrid.Kind.EDGE))).isNull()
     }
 
     private companion object {

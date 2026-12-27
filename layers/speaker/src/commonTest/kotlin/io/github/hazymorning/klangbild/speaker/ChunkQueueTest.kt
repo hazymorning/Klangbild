@@ -57,6 +57,52 @@ class ChunkQueueTest {
     }
 
     @Test
+    fun `the room of what was cleared is free at once, but for the chunk at hand`() {
+        val q = ChunkQueue(capacityFrames = 100)
+        for (i in 0 until 5) q.add(i * 1_000L, pcm(20 * i, 20), 0, 20)
+        val out = ShortArray(200)
+        assertThat(q.take(out, 0, 5)).isEqualTo(5)
+        q.clear()
+        // Nothing has been taken since, and yet the server's next audio fits.
+        assertThat(q.add(50_000, pcm(500, 80), 0, 80)).isTrue()
+        assertThat(q.add(60_000, pcm(0, 1), 0, 1)).isFalse()
+        // The chunk at hand goes too, half taken as it is.
+        assertThat(q.nextTimeUs(48_000)).isEqualTo(50_000)
+        assertThat(q.take(out, 0, 100)).isEqualTo(80)
+        assertThat((0 until 80).map { out[2 * it].toInt() }).isEqualTo((500 until 580).toList())
+    }
+
+    @Test
+    fun `cleared from a time on, what comes before it stays and new audio follows it`() {
+        val q = ChunkQueue(capacityFrames = 100)
+        for (i in 0 until 5) q.add(i * 1_000L, pcm(20 * i, 20), 0, 20)
+        q.clearFrom(2_000)
+        assertThat(q.add(2_000, pcm(500, 60), 0, 60)).isTrue()
+        val out = ShortArray(200)
+        var n = 0
+        while (q.nextTimeUs(48_000) != ChunkQueue.NONE) n += q.take(out, n, 100)
+        assertThat((0 until n).map { out[2 * it].toInt() }).isEqualTo((0 until 40).toList() + (500 until 560).toList())
+        assertThat(q.overflows).isEqualTo(0)
+    }
+
+    @Test
+    fun `the chunk at hand plays to its end when only a time on is cleared`() {
+        val q = ChunkQueue(capacityFrames = 100)
+        for (i in 0 until 5) q.add(i * 1_000L, pcm(20 * i, 20), 0, 20)
+        val out = ShortArray(200)
+        q.take(out, 0, 5)
+        q.clearFrom(0)
+        assertThat(q.framesInChunk()).isEqualTo(15)
+        assertThat(q.take(out, 0, 100)).isEqualTo(15)
+        assertThat(q.nextTimeUs(48_000)).isEqualTo(ChunkQueue.NONE)
+        // With nothing waiting, a clear changes nothing.
+        q.clearFrom(0)
+        q.clear()
+        assertThat(q.add(9_000, pcm(0, 100), 0, 100)).isTrue()
+        assertThat(q.framesInChunk()).isEqualTo(100)
+    }
+
+    @Test
     fun `skipping lets frames go without copying them`() {
         val q = ChunkQueue(capacityFrames = 100)
         q.add(0, pcm(0, 48), 0, 48)

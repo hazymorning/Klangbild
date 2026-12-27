@@ -134,9 +134,9 @@ class CenteringTest {
     @Test
     fun theArtistsSentencesStandOnTheArtworksMiddle() {
         val track = Fixtures.track(SyntheticCover.NIGHT_DRIVE)
-        for ((t, bio) in listOf(Fixtures.texts to Fixtures.neonBio, TestTexts.english() to Fixtures.nightBio)) for (edge in listOf(false, true)) {
+        for ((t, about) in listOf(Fixtures.texts to Fixtures.neonBio, TestTexts.english() to Fixtures.nightBio)) for (edge in listOf(false, true)) {
             val scene = Fixtures.scene(track, kind = if (edge) StageGrid.Kind.EDGE else StageGrid.Kind.SINGLE)
-            val ink = render { Fixtures.Still(t) { Stage(Fixtures.bioModel(track, bio, scene = scene, t = t)) } }
+            val ink = render { Fixtures.Still(t) { Stage(Fixtures.aboutModel(track, about, scene = scene, t = t)) } }
             val layout = scene.layout
             val left = (layout.columnLeft * 2).toInt() - 4
             // The status line, the page's lines, the footer.

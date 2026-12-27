@@ -5,6 +5,7 @@ import assertk.assertions.containsExactly
 import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.doesNotContain
 import assertk.assertions.hasSize
+import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isNull
@@ -17,8 +18,11 @@ import io.github.hazymorning.klangbild.config.StageView
 import io.github.hazymorning.klangbild.data.Log
 import io.github.hazymorning.klangbild.data.NowPlayingSource
 import io.github.hazymorning.klangbild.data.RemoteCommand
+import io.github.hazymorning.klangbild.domain.ArtistBio
 import io.github.hazymorning.klangbild.domain.Condition
 import io.github.hazymorning.klangbild.domain.EntityState
+import io.github.hazymorning.klangbild.domain.KnownAbout
+import io.github.hazymorning.klangbild.domain.KnownLyrics
 import io.github.hazymorning.klangbild.domain.LinkState
 import io.github.hazymorning.klangbild.domain.Lrc
 import io.github.hazymorning.klangbild.domain.MaLink
@@ -26,7 +30,6 @@ import io.github.hazymorning.klangbild.domain.MediaKind
 import io.github.hazymorning.klangbild.domain.PlayerStatus
 import io.github.hazymorning.klangbild.domain.QuickAction
 import io.github.hazymorning.klangbild.domain.Screen
-import io.github.hazymorning.klangbild.domain.SongLyrics
 import io.github.hazymorning.klangbild.domain.SourceState
 import io.github.hazymorning.klangbild.domain.TrackInfo
 import io.github.hazymorning.klangbild.text.AppLanguage
@@ -107,8 +110,10 @@ class QuickControlTest {
 
     private var actions = listOf(ungroup, gone, party)
 
-    /** The song's words in the text column, as the quick settings set them. */
+    /** The words of a song or an episode, and those about an episode or a book, in the text column, as the quick settings set them. */
     private var lyrics = false
+    private var transcript = false
+    private var spokenInfo = false
 
     /** The quick settings have been opened once (the stage's hint ends). */
     private var quickSeen = false
@@ -129,7 +134,9 @@ class QuickControlTest {
         override val log: Log = QuietLog
         override val scope = test
         override val now: () -> Long = { test.testScheduler.currentTime }
-        override val settings get() = Settings(quickActions = actions, lyrics = lyrics, quickSeen = quickSeen, view = view, queue = queue)
+        override val settings get() = Settings(
+            quickActions = actions, lyrics = lyrics, transcript = transcript, spokenInfo = spokenInfo, quickSeen = quickSeen, view = view, queue = queue,
+        )
         override val ui: UiState get() = this@QuickControlTest.ui
         override val source: NowPlayingSource = this@QuickControlTest.source
         override val texts: Texts = TestTexts.english()
@@ -147,6 +154,8 @@ class QuickControlTest {
         }
         override fun applySettings(updated: Settings) {
             lyrics = updated.lyrics
+            transcript = updated.transcript
+            spokenInfo = updated.spokenInfo
             quickSeen = updated.quickSeen
             if (updated.view != view) pendingWhileSet = this@QuickControlTest.quick.pending
             view = updated.view
@@ -285,7 +294,7 @@ class QuickControlTest {
         // Not known yet: on. Known to have none: still on, said quietly. With words: on.
         assertThat(lyricsValue()).isEqualTo("On")
         assertThat(lyricsRow().muted).isFalse()
-        ui = ui.copy(source = ui.source.copy(lyrics = SongLyrics(song.key, null)))
+        ui = ui.copy(source = ui.source.copy(lyrics = KnownLyrics(song.key, null)))
         assertThat(lyricsValue()).isEqualTo("On")
         assertThat(lyricsRow().muted).isTrue()
         // OK on the quiet On turns the words off, and on again (still quiet: this song has none).
@@ -297,7 +306,7 @@ class QuickControlTest {
         assertThat(lyrics).isTrue()
         assertThat(lyricsValue()).isEqualTo("On")
         assertThat(lyricsRow().muted).isTrue()
-        ui = ui.copy(source = ui.source.copy(lyrics = SongLyrics(song.key, Lrc.parse("[00:01.00]Eins\n[00:05.00]Zwei"))))
+        ui = ui.copy(source = ui.source.copy(lyrics = KnownLyrics(song.key, Lrc.parse("[00:01.00]Eins\n[00:05.00]Zwei"))))
         assertThat(lyricsValue()).isEqualTo("On")
         assertThat(lyricsRow().muted).isFalse()
         quick.change()
@@ -307,6 +316,36 @@ class QuickControlTest {
         ui = ui.copy(screen = Screen.Stage(song.copy(kind = MediaKind.RADIO), PlayerStatus.PLAYING, null))
         assertThat(rows().map { it.item }).doesNotContain(QuickItem.LYRICS)
         assertThat(ColumnChoice.entries).hasSize(3)
+    }
+
+    @Test
+    fun `an episode or a book has an entry for its words and for what is said about it only once there are any`() {
+        val words = Lrc.parse("[00:01.00]Eins\n[00:05.00]Zwei")
+        val said = ArtistBio.of("Zwei Freunde gehen eine Nacht lang durch Essen.")
+        val episode = TrackInfo("Folge 12", listOf("Nachtgespräche"), durationMs = 2_400_000L, kind = MediaKind.PODCAST)
+        ui = ui.copy(screen = Screen.Stage(episode, PlayerStatus.PLAYING, null), source = ui.source.copy(ma = MaLink.CONNECTED))
+        quick.open()
+        val entries = setOf(QuickItem.LYRICS, QuickItem.ARTIST, QuickItem.TRANSCRIPT, QuickItem.PODCAST_INFO, QuickItem.BOOK_INFO)
+        fun shown() = rows().map { it.item }.filter { it in entries }
+        // Few episodes have a transcript, so while there is none, nothing is said of it.
+        assertThat(shown()).isEmpty()
+        ui = ui.copy(source = ui.source.copy(lyrics = KnownLyrics(episode.key, null), about = KnownAbout(episode.key, null)))
+        assertThat(shown()).isEmpty()
+        ui = ui.copy(source = ui.source.copy(lyrics = KnownLyrics(episode.key, words), about = KnownAbout(episode.key, said)))
+        assertThat(shown()).containsExactly(QuickItem.TRANSCRIPT, QuickItem.PODCAST_INFO)
+        chooseEntry(QuickItem.TRANSCRIPT)
+        quick.change()
+        assertThat(transcript).isTrue()
+        assertThat(rows().first { it.item == QuickItem.TRANSCRIPT }.value).isEqualTo("On")
+        chooseEntry(QuickItem.PODCAST_INFO)
+        quick.change()
+        assertThat(spokenInfo).isTrue()
+        // A book shares the setting, in words of its own.
+        val book = TrackInfo("Das leere Haus", listOf("Carla Weiss"), durationMs = 36_000_000L, kind = MediaKind.AUDIOBOOK)
+        ui = ui.copy(screen = Screen.Stage(book, PlayerStatus.PLAYING, null), source = ui.source.copy(lyrics = null, about = KnownAbout(book.key, said)))
+        assertThat(shown()).containsExactly(QuickItem.BOOK_INFO)
+        assertThat(rows().first { it.item == QuickItem.BOOK_INFO }.value).isEqualTo("On")
+        assertThat(lyrics).isFalse()
     }
 
     @Test
@@ -474,6 +513,12 @@ class QuickControlTest {
         // Cover Flow shows the next tracks as covers.
         view = StageView.FLOW
         assertThat(items()).doesNotContain(QuickItem.QUEUE)
+        // A station and spoken word keep their own last line.
+        view = StageView.NORMAL
+        for (kind in listOf(MediaKind.RADIO, MediaKind.PODCAST, MediaKind.AUDIOBOOK)) {
+            ui = ui.copy(screen = Screen.Stage(TrackInfo("Song", listOf("A"), kind = kind), PlayerStatus.PLAYING, null))
+            assertThat(items()).doesNotContain(QuickItem.QUEUE)
+        }
     }
 
     @Test

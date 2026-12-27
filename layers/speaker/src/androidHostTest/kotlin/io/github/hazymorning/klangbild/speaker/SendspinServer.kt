@@ -6,8 +6,8 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
 /**
- * The reference server of the end-to-end tests, run with [args]: aiosendspin 10.2.0, the server
- * Music Assistant 2.10.7 runs, as ci/sendspin_server.py starts it on this machine. Its events
+ * The reference server of the end-to-end tests, run with [args]: aiosendspin 14.0.0, the server
+ * Music Assistant 2.11.1 runs, as ci/sendspin_server.py starts it on this machine. Its events
  * come line by line.
  */
 class SendspinServer(vararg args: String) : AutoCloseable {
@@ -47,14 +47,14 @@ class SendspinServer(vararg args: String) : AutoCloseable {
     }
 
     companion object {
-        /** A Python with aiosendspin 10.2.0: `-Pklangbild.sendspin=/path/to/venv/bin/python`. */
+        /** A Python with aiosendspin 14.0.0: `-Pklangbild.sendspin=/path/to/venv/bin/python`. */
         private val PYTHON: String? = System.getProperty("klangbild.sendspin")
 
         /** ci/sendspin_server.py, as the build names it. */
         private val SCRIPT: String? = System.getProperty("klangbild.sendspinServer")
 
         /** Skips the test without a Python that has aiosendspin. */
-        fun assumeAvailable() = assumeTrue("needs -Pklangbild.sendspin=<python with aiosendspin 10.2.0>", PYTHON != null)
+        fun assumeAvailable() = assumeTrue("needs -Pklangbild.sendspin=<python with aiosendspin 14.0.0>", PYTHON != null)
 
         /** The value of [key] in an event's [line]. */
         fun field(line: String, key: String): String = line.split(' ').first { it.startsWith("$key=") }.substringAfter('=')
